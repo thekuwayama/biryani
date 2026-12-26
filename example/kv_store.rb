@@ -87,7 +87,7 @@ module App
 
   def self.respond(res, status, body)
     res.status = status
-    res.fields['content-type'] = 'application/json'
+    res.fields['content-type'] = ['application/json']
     res.content = JSON.generate(body)
   end
 end

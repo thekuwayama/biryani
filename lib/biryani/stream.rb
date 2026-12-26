@@ -14,7 +14,7 @@ module Biryani
           proc.call(req, res)
           res.validate
         rescue StandardError => e
-          puts e.backtrace
+          puts e.full_message(highlight: false)
           res = HTTP::Response.internal_server_error
         end
 
