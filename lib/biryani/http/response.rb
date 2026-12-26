@@ -45,7 +45,7 @@ module Biryani
       def fields
         fields = [[':status', @res.status.to_s]]
         @res.fields.each do |name, value|
-          fields << [name.to_s.downcase, value.to_s]
+          fields << [name.to_s.downcase, value.to_s.b]
         end
 
         fields
@@ -53,7 +53,7 @@ module Biryani
 
       # @return [String]
       def content
-        @res.content
+        @res.content.b
       end
 
       # @param encoder [Encoder]
