@@ -19,4 +19,10 @@ RSpec.describe HTTP::ResponseParser do
     expect(data.length).to eq 30
     expect(res.content.encoding).to eq Encoding::UTF_8
   end
+
+  it 'should parse multibyte field value as binary' do
+    res = HTTP::Response.new(302, { 'location' => '/検索?q=ルビー' }, '')
+    fragment, = HTTP::ResponseParser.new(res).parse(HPACK::Encoder.new(4_096))
+    expect(HPACK::Decoder.new(4_096).decode(fragment)).to eq [[':status', '302'], ['location', '/検索?q=ルビー'.b]]
+  end
 end
