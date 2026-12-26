@@ -7,7 +7,7 @@ module Biryani
       attr_accessor :status, :fields, :content
 
       # @param status [Integer]
-      # @param fields [Hash]
+      # @param fields [Hash<String, Array<String>>]
       # @param content [String, nil]
       def initialize(status, fields, content)
         @status = status
@@ -16,15 +16,22 @@ module Biryani
       end
 
       # @raise [InvalidResponseError]
-      # rubocop: disable Metrics/CyclomaticComplexity
       def validate
         # https://datatracker.ietf.org/doc/html/rfc9113#section-8.2.1
         raise Error::InvalidResponseError, 'invalid HTTP status' if @status < 100 || @status >= 600
         raise Error::InvalidResponseError, 'HTTP field name contains invalid characters' if (@fields.keys.join.downcase.bytes.uniq & FORBIDDEN_KEY_CHARS).any?
-        raise Error::InvalidResponseError, 'HTTP field value contains NUL, LF or CR' if (@fields.values.join.bytes.uniq & FORBIDDEN_VALUE_CHARS).any?
-        raise Error::InvalidResponseError, 'HTTP field value starts/ends with SP or HTAB' if @fields.values.filter { |s| s.start_with?("\t", ' ') || s.end_with?("\t", ' ') }.any?
+
+        @fields.each_value { |values| self.class.validate_field_values(values) }
       end
-      # rubocop: enable Metrics/CyclomaticComplexity
+
+      # @param values [Array<String>]
+      #
+      # @raise [InvalidResponseError]
+      def self.validate_field_values(values)
+        raise Error::InvalidResponseError, 'HTTP field value is not an Array of String' unless values.is_a?(Array) && values.all?(String)
+        raise Error::InvalidResponseError, 'HTTP field value contains NUL, LF or CR' if (values.join.bytes.uniq & FORBIDDEN_VALUE_CHARS).any?
+        raise Error::InvalidResponseError, 'HTTP field value starts/ends with SP or HTAB' if values.any? { |s| s.start_with?("\t", ' ') || s.end_with?("\t", ' ') }
+      end
 
       def self.default
         Response.new(0, {}, nil)
@@ -44,8 +51,8 @@ module Biryani
       # @return [Array]
       def fields
         fields = [[':status', @res.status.to_s]]
-        @res.fields.each do |name, value|
-          fields << [name.to_s.downcase, value.to_s.b]
+        @res.fields.each do |name, values|
+          values.each { |value| fields << [name.to_s.downcase, value.b] }
         end
 
         fields

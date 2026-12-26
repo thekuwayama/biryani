@@ -69,9 +69,9 @@ else
     Ractor.shareable_proc do |req, res|
       status, content_type, content = App.call(req.uri.path, req.uri.query)
       res.status = status
-      res.fields['content-type'] = content_type
+      res.fields['content-type'] = [content_type]
       res.content = content
-      res.fields['cache-control'] = 'no-store'
+      res.fields['cache-control'] = ['no-store']
     end
   )
   server.run(socket)

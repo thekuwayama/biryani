@@ -31,7 +31,7 @@ module App
     status, body = DB.open { |db| dispatch(db, req) }
 
     res.status = status
-    res.fields['content-type'] = 'application/json'
+    res.fields['content-type'] = ['application/json']
     res.content = JSON.generate(body)
   end
 
