@@ -1,3 +1,4 @@
+require 'socket'
 require 'timeout'
 require 'uri'
 
