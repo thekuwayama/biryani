@@ -53,8 +53,8 @@ RSpec.describe Biryani do
 
   context 'tcp_nodelay' do
     context 'with TCPSocket' do
-      let!(:server) { TCPServer.new('127.0.0.1', 0) }
-      let!(:client) { TCPSocket.new('127.0.0.1', server.addr[1]) }
+      let(:server) { TCPServer.new('127.0.0.1', 0) }
+      let(:client) { TCPSocket.new('127.0.0.1', server.addr[1]) }
 
       after { [client, server].each(&:close) }
 
