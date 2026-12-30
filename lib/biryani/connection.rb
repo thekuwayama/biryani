@@ -184,11 +184,14 @@ module Biryani
     # rubocop: disable Metrics/AbcSize
     # rubocop: disable Metrics/CyclomaticComplexity
     # rubocop: disable Metrics/MethodLength
+    # rubocop: disable Metrics/PerceivedComplexity
     def handle_stream_frame(frame)
       stream_id = frame.stream_id
       typ = frame.f_type
       return [ConnectionError.new(ErrorCode::PROTOCOL_ERROR, "invalid frame type #{format('0x%02x', typ)} for stream identifier #{format('0x%02x', stream_id)}")] \
         if [FrameType::SETTINGS, FrameType::PING, FrameType::GOAWAY].include?(typ)
+
+      return [] if ignorable?(frame)
 
       max_streams = @settings[SettingsID::SETTINGS_MAX_CONCURRENT_STREAMS]
       send_initial_window_size = @peer_settings[SettingsID::SETTINGS_INITIAL_WINDOW_SIZE]
@@ -235,6 +238,30 @@ module Biryani
     # rubocop: enable Metrics/AbcSize
     # rubocop: enable Metrics/CyclomaticComplexity
     # rubocop: enable Metrics/MethodLength
+    # rubocop: enable Metrics/PerceivedComplexity
+
+    # @param frame [Object]
+    #
+    # @return [Boolean]
+    def ignorable?(frame)
+      stream_id = frame.stream_id
+      case frame.f_type
+      when FrameType::PRIORITY
+        # The PRIORITY frame can be sent on a stream in any state, including
+        # "idle" or "closed".
+        # https://datatracker.ietf.org/doc/html/rfc9113#section-6.3-7
+        @streams_ctx[stream_id].nil?
+      when FrameType::WINDOW_UPDATE, FrameType::RST_STREAM
+        # An endpoint that sends a frame with the END_STREAM flag set or a
+        # RST_STREAM frame might receive a WINDOW_UPDATE or RST_STREAM frame
+        # from its peer in the time before the peer receives and processes the
+        # frame that closes the stream.
+        # https://datatracker.ietf.org/doc/html/rfc9113#section-5.1-7.14.4
+        @streams_ctx.closed?(stream_id)
+      else
+        false
+      end
+    end
 
     # @param io [IO]
     # @param res [HTTP::Response]

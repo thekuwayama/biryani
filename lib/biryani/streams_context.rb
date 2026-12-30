@@ -33,6 +33,18 @@ module Biryani
       @h[stream_id]
     end
 
+    # @param stream_id [Integer]
+    #
+    # @return [Boolean]
+    def closed?(stream_id)
+      ctx = @h[stream_id]
+      # Streams initiated by a client MUST use odd-numbered stream
+      # identifiers; those initiated by the server MUST use even-numbered
+      # stream identifiers.
+      # https://datatracker.ietf.org/doc/html/rfc9113#section-5.1.1-1
+      ctx.nil? ? stream_id.odd? && stream_id < last_stream_id : ctx.closed?
+    end
+
     # @return [Integer]
     def length
       @h.length
