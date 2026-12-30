@@ -29,4 +29,14 @@ module Biryani
   rescue *PEER_CLOSED_ERRORS
     nil
   end
+
+  # Disables Nagle's algorithm, so that DATA is not held back until the peer ACKs HEADERS.
+  #
+  # @param io [IO]
+  def self.tcp_nodelay(io)
+    io.setsockopt(Socket::IPPROTO_TCP, Socket::TCP_NODELAY, 1) if io.is_a?(TCPSocket)
+  rescue SystemCallError
+    # the connection still works without TCP_NODELAY, only slower
+    nil
+  end
 end

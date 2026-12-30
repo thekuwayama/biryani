@@ -50,4 +50,35 @@ RSpec.describe Biryani do
       expect { Biryani.ignore_peer_closed { raise StandardError } }.to raise_error StandardError
     end
   end
+
+  context 'tcp_nodelay' do
+    context 'with TCPSocket' do
+      let(:server) { TCPServer.new('127.0.0.1', 0) }
+      let(:client) { TCPSocket.new('127.0.0.1', server.addr[1]) }
+
+      after { [client, server].each(&:close) }
+
+      it 'should enable TCP_NODELAY' do
+        client.setsockopt(Socket::IPPROTO_TCP, Socket::TCP_NODELAY, 0)
+
+        Biryani.tcp_nodelay(client)
+        expect(client.getsockopt(Socket::IPPROTO_TCP, Socket::TCP_NODELAY).bool).to eq true
+      end
+
+      it 'should ignore errors raised by setsockopt' do
+        allow(client).to receive(:setsockopt).and_raise(Errno::EINVAL)
+        expect { Biryani.tcp_nodelay(client) }.not_to raise_error
+      end
+    end
+
+    context 'with UNIXSocket' do
+      let(:ios) { UNIXSocket.pair }
+
+      after { ios.each(&:close) }
+
+      it 'should not raise error' do
+        expect { Biryani.tcp_nodelay(ios.first) }.not_to raise_error
+      end
+    end
+  end
 end
