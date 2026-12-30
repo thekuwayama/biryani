@@ -4,8 +4,8 @@ module Biryani
     # @param stream_workers [Integer, nil]
     # @param max_connections [Integer, nil]
     def initialize(proc, stream_workers: nil, max_connections: nil)
-      raise ArgumentError, 'stream_workers is neither nil nor a positive Integer' unless nil_or_positive?(stream_workers)
-      raise ArgumentError, 'max_connections is neither nil nor a positive Integer' unless nil_or_positive?(max_connections)
+      raise ArgumentError, 'stream_workers is neither nil nor a positive Integer' unless Biryani.nil_or_positive?(stream_workers)
+      raise ArgumentError, 'max_connections is neither nil nor a positive Integer' unless Biryani.nil_or_positive?(max_connections)
 
       @proc = proc
       @stream_workers = stream_workers
@@ -50,13 +50,6 @@ module Biryani
     # @return [Boolean]
     def pool?
       !@stream_workers.nil?
-    end
-
-    # @param value [Object]
-    #
-    # @return [Boolean]
-    def nil_or_positive?(value)
-      value.nil? || (value.is_a?(::Integer) && value.positive?)
     end
   end
 end
