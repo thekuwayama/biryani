@@ -17,6 +17,8 @@ module Biryani
     #
     # @return [Array<Object>] frames
     def take!(send_window, streams_ctx, max_frame_size)
+      @buffer.delete_if { |stream_id, _| streams_ctx.closed?(stream_id) }
+
       datas = []
       @buffer.each do |stream_id, data|
         frames, remains = streams_ctx.sendable_datas(stream_id, data, send_window, max_frame_size)

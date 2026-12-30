@@ -131,6 +131,8 @@ module Biryani
           :sending_data
         in FrameType::CONTINUATION
           state
+        in FrameType::RST_STREAM
+          :closed
         else
           unreachable(state, typ, :send)
         end
@@ -140,6 +142,8 @@ module Biryani
           :closed
         in FrameType::CONTINUATION
           state
+        in FrameType::RST_STREAM
+          :closed
         else
           unreachable(state, typ, :send)
         end
@@ -149,6 +153,8 @@ module Biryani
           :closed
         in FrameType::DATA
           state
+        in FrameType::RST_STREAM
+          :closed
         else
           unreachable(state, typ, :send)
         end
