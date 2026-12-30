@@ -1,3 +1,6 @@
+require_relative 'connection/pool'
+require_relative 'connection/spawner'
+
 module Biryani
   module SettingsID
     SETTINGS_HEADER_TABLE_SIZE      = 0x0001
@@ -21,12 +24,11 @@ module Biryani
     Ractor.make_shareable(CONNECTION_PREFACE)
     Ractor.make_shareable(CONNECTION_PREFACE_LENGTH)
 
-    # proc [Proc]
-    def initialize(proc)
+    # @param spawner [Stream::Spawner, Stream::Pool]
+    def initialize(spawner)
       @port = Ractor::Port.new
       @recv_done = false
-      @proc = proc
-      @streams_ctx = StreamsContext.new(proc, @port)
+      @streams_ctx = StreamsContext.new(spawner, @port)
       @encoder = HPACK::Encoder.new(DEFAULT_HEADER_TABLE_SIZE)
       @decoder = HPACK::Decoder.new(DEFAULT_HEADER_TABLE_SIZE)
       @send_window = Window.new(INITIAL_CONNECTION_WINDOW_SIZE)
@@ -58,12 +60,13 @@ module Biryani
       end
     ensure
       Biryani.ignore_peer_closed { io.close_write }
+      @port.close
     end
 
     # @param io [IO]
     def recv_loop(io)
       r = Ractor.new(@port) do |port_|
-        io_ = Ractor.receive
+        io_ = Ractor.recv
         Connection.recv_frames(io_, port_)
       ensure
         Biryani.ignore_peer_closed { io_&.close }

@@ -2,9 +2,11 @@ module Biryani
   class StreamsContext
     attr_accessor :tx
 
-    def initialize(proc, tx)
+    # @param spawner [Stream::Spawner, Stream::Pool]
+    # @param tx [Ractor::Port]
+    def initialize(spawner, tx)
       @h = {} # Hash<Integer, StreamContext>
-      @proc = proc
+      @spawner = spawner
       @tx = tx
     end
 
@@ -14,7 +16,7 @@ module Biryani
     #
     # @return [StreamContext]
     def new_context(stream_id, send_initial_window_size, recv_initial_window_size)
-      ctx = StreamContext.new(stream_id, send_initial_window_size, recv_initial_window_size, @proc, @tx)
+      ctx = StreamContext.new(stream_id, send_initial_window_size, recv_initial_window_size, @spawner, @tx)
       @h[stream_id] = ctx
       ctx
     end
@@ -111,11 +113,11 @@ module Biryani
     # @param stream_id [Integer]
     # @param send_initial_window_size [Integer]
     # @param recv_initial_window_size [Integer]
-    # @param proc [Proc]
+    # @param spawner [Stream::Spawner, Stream::Pool]
     # @param tx [Ractor::Port]
-    def initialize(stream_id, send_initial_window_size, recv_initial_window_size, proc, tx)
+    def initialize(stream_id, send_initial_window_size, recv_initial_window_size, spawner, tx)
       @stream_id = stream_id
-      @proc = proc
+      @spawner = spawner
       @tx = tx
       @send_window = Window.new(send_initial_window_size)
       @recv_window = Window.new(recv_initial_window_size)
@@ -126,7 +128,7 @@ module Biryani
 
     # @param req [HTTP::Request]
     def <<(req)
-      Stream.new(@tx, @stream_id, @proc).rx.send(req, move: true)
+      @spawner.execute(req, @stream_id, @tx)
     end
 
     def close

@@ -39,4 +39,11 @@ module Biryani
     # the connection still works without TCP_NODELAY, only slower
     nil
   end
+
+  # @param obj [Object]
+  #
+  # @return [Boolean]
+  def self.nil_or_positive?(obj)
+    obj.nil? || (obj.is_a?(Integer) && obj.positive?)
+  end
 end
