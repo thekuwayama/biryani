@@ -33,6 +33,41 @@ module Biryani
       @h[stream_id]
     end
 
+    # @param stream_id [Integer]
+    #
+    # @return [Boolean]
+    def closed?(stream_id)
+      ctx = @h[stream_id]
+      # Streams initiated by a client MUST use odd-numbered stream
+      # identifiers; those initiated by the server MUST use even-numbered
+      # stream identifiers.
+      # https://datatracker.ietf.org/doc/html/rfc9113#section-5.1.1-1
+      ctx.nil? ? stream_id.odd? && stream_id < last_stream_id : ctx.closed?
+    end
+
+    # @param frame [Object]
+    #
+    # @return [Boolean]
+    def ignorable?(frame)
+      stream_id = frame.stream_id
+      case frame.f_type
+      when FrameType::PRIORITY
+        # The PRIORITY frame can be sent on a stream in any state, including
+        # "idle" or "closed".
+        # https://datatracker.ietf.org/doc/html/rfc9113#section-6.3-7
+        @h[stream_id].nil?
+      when FrameType::WINDOW_UPDATE, FrameType::RST_STREAM
+        # An endpoint that sends a frame with the END_STREAM flag set or a
+        # RST_STREAM frame might receive a WINDOW_UPDATE or RST_STREAM frame
+        # from its peer in the time before the peer receives and processes the
+        # frame that closes the stream.
+        # https://datatracker.ietf.org/doc/html/rfc9113#section-5.1-7.14.4
+        closed?(stream_id)
+      else
+        false
+      end
+    end
+
     # @return [Integer]
     def length
       @h.length
