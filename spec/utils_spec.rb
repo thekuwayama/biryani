@@ -51,14 +51,14 @@ RSpec.describe Biryani do
     end
   end
 
-  context 'set_nodelay' do
+  context 'tcp_nodelay' do
     it 'should enable TCP_NODELAY on TCPSocket' do
       server = TCPServer.new('127.0.0.1', 0)
       client = TCPSocket.new('127.0.0.1', server.addr[1])
       io = server.accept
       io.setsockopt(Socket::IPPROTO_TCP, Socket::TCP_NODELAY, 0)
 
-      Biryani.set_nodelay(io)
+      Biryani.tcp_nodelay(io)
       expect(io.getsockopt(Socket::IPPROTO_TCP, Socket::TCP_NODELAY).bool).to eq true
     ensure
       [io, client, server].each { |s| s&.close }
@@ -66,7 +66,7 @@ RSpec.describe Biryani do
 
     it 'should not raise error on UNIXSocket' do
       ios = UNIXSocket.pair
-      expect { Biryani.set_nodelay(ios.first) }.not_to raise_error
+      expect { Biryani.tcp_nodelay(ios.first) }.not_to raise_error
     ensure
       ios&.each(&:close)
     end
@@ -75,7 +75,7 @@ RSpec.describe Biryani do
       server = TCPServer.new('127.0.0.1', 0)
       client = TCPSocket.new('127.0.0.1', server.addr[1])
       allow(client).to receive(:setsockopt).and_raise(Errno::EINVAL)
-      expect { Biryani.set_nodelay(client) }.not_to raise_error
+      expect { Biryani.tcp_nodelay(client) }.not_to raise_error
     ensure
       [client, server].each { |s| s&.close }
     end

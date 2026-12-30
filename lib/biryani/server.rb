@@ -11,7 +11,7 @@ module Biryani
         io = socket.accept
         r = Ractor.new(@proc) do |proc|
           io_ = Ractor.receive
-          Biryani.set_nodelay(io_)
+          Biryani.tcp_nodelay(io_)
           conn = Connection.new(proc)
           conn.serve(io_)
         ensure
