@@ -1,28 +1,26 @@
+require_relative 'stream/pool'
+require_relative 'stream/spawner'
+
 module Biryani
-  class Stream
-    attr_accessor :rx
-
-    # @param tx [Ractor::Port]
+  module Stream
+    # @param req [HTTP::Request]
     # @param stream_id [Integer]
+    # @param tx [Ractor::Port]
     # @param proc [Proc]
-    def initialize(tx, stream_id, proc)
-      @rx = Ractor.new(tx, stream_id, proc) do |tx, stream_id, proc|
-        req = Ractor.recv
-        res = HTTP::Response.default
+    def self.handle(req, stream_id, tx, proc)
+      res = HTTP::Response.default
+      begin
+        proc.call(req, res)
+        res.validate
+      rescue StandardError => e
+        puts e.full_message(highlight: false)
+        res = HTTP::Response.internal_server_error
+      end
 
-        begin
-          proc.call(req, res)
-          res.validate
-        rescue StandardError => e
-          puts e.full_message(highlight: false)
-          res = HTTP::Response.internal_server_error
-        end
-
-        begin
-          tx.send([:response, res, stream_id], move: true)
-        rescue Ractor::ClosedError
-          # the Connection has already finished, so discard the response
-        end
+      begin
+        tx.send([:response, res, stream_id], move: true)
+      rescue Ractor::ClosedError
+        # the Connection has already finished, so discard the response
       end
     end
   end
