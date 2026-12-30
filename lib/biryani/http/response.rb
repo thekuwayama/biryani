@@ -20,6 +20,7 @@ module Biryani
         # https://datatracker.ietf.org/doc/html/rfc9113#section-8.2.1
         raise Error::InvalidResponseError, 'invalid HTTP status' if @status < 100 || @status >= 600
         raise Error::InvalidResponseError, 'HTTP field name contains invalid characters' if (@fields.keys.join.downcase.bytes.uniq & FORBIDDEN_KEY_CHARS).any?
+        raise Error::InvalidResponseError, 'HTTP content is not a String' unless @content.nil? || @content.is_a?(String)
 
         @fields.each_value { |values| self.class.validate_field_values(values) }
       end
