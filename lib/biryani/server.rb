@@ -14,42 +14,12 @@ module Biryani
 
     # @param socket [Socket]
     def run(socket)
-      spawner = Ractor.make_shareable(pool? ? Stream::Pool.new(@proc, @stream_workers) : Stream::Spawner.new(@proc))
-      finished = Ractor::Port.new unless @max_connections.nil?
-      connections = 0
+      streams = Ractor.make_shareable(@stream_workers.nil? ? Stream::Spawner.new(@proc) : Stream::Pool.new(@proc, @stream_workers))
+      connections = @max_connections.nil? ? Connection::Spawner.new(streams) : Connection::Pool.new(streams, @max_connections)
 
       loop do
-        if connections == @max_connections
-          finished.receive
-          connections -= 1
-        end
-
-        serve(socket.accept, spawner, finished)
-        connections += 1
+        connections.accept(socket)
       end
-    end
-
-    private
-
-    # @param io [IO]
-    # @param spawner [Stream::Spawner, Stream::Pool]
-    # @param finished [Ractor::Port, nil]
-    def serve(io, spawner, finished)
-      r = Ractor.new(spawner, finished) do |spawner_, finished_|
-        io_ = Ractor.recv
-        Biryani.tcp_nodelay(io_)
-        conn = Connection.new(spawner_)
-        conn.serve(io_)
-      ensure
-        Biryani.ignore_peer_closed { io_&.close }
-        finished_&.send(nil)
-      end
-      r.send(io, move: true)
-    end
-
-    # @return [Boolean]
-    def pool?
-      !@stream_workers.nil?
     end
   end
 end

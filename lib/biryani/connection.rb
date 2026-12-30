@@ -1,3 +1,6 @@
+require_relative 'connection/pool'
+require_relative 'connection/spawner'
+
 module Biryani
   module SettingsID
     SETTINGS_HEADER_TABLE_SIZE      = 0x0001
@@ -57,6 +60,7 @@ module Biryani
       end
     ensure
       Biryani.ignore_peer_closed { io.close_write }
+      @port.close
     end
 
     # @param io [IO]
