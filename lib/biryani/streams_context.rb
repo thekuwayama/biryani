@@ -97,9 +97,9 @@ module Biryani
       payload = data[0...len]
       remains = data[len..] || ''
 
-      len = (len + max_frame_size - 1) / max_frame_size
-      frames = payload.gsub(/.{1,#{max_frame_size}}/m).with_index.map do |s, index|
-        end_stream = remains.empty? && index == len - 1
+      payloads = Biryani.split_bytes(payload, max_frame_size)
+      frames = payloads.each_with_index.map do |s, index|
+        end_stream = remains.empty? && index == payloads.length - 1
         Frame::Data.new(end_stream, stream_id, s, nil)
       end
 

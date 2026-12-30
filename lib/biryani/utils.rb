@@ -46,4 +46,15 @@ module Biryani
   def self.nil_or_positive?(obj)
     obj.nil? || (obj.is_a?(Integer) && obj.positive?)
   end
+
+  # @param s [String]
+  # @param max_length [Integer]
+  #
+  # @return [Array<String>]
+  def self.split_bytes(s, max_length)
+    return [] if s.empty?
+    return [s] if s.bytesize <= max_length
+
+    (0...s.bytesize).step(max_length).map { |i| s.byteslice(i, max_length) }
+  end
 end

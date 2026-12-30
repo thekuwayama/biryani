@@ -375,9 +375,9 @@ module Biryani
     # @param max_frame_size [Integer]
     # @param streams_ctx [StreamsContext]
     def self.send_headers(io, stream_id, fragment, only_headers, max_frame_size, streams_ctx)
-      len = (fragment.bytesize + max_frame_size - 1) / max_frame_size
-      frames = fragment.gsub(/.{1,#{max_frame_size}}/m).with_index.map do |s, index|
-        end_headers = index == len - 1
+      fragments = Biryani.split_bytes(fragment, max_frame_size)
+      frames = fragments.each_with_index.map do |s, index|
+        end_headers = index == fragments.length - 1
         if index.zero?
           Frame::Headers.new(end_headers, only_headers, stream_id, nil, nil, s, nil)
         else
