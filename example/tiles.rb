@@ -82,4 +82,4 @@ end
 #
 # $ bundle exec ruby tiles.rb --http2
 # $ nginx -p "$PWD" -c nginx.conf -g 'daemon off; pid /dev/null; error_log stderr;'
-# $ open https://localhost:4433/?latency=500
+# $ open https://localhost:1443/?latency=500

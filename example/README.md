@@ -27,4 +27,4 @@ Run `nginx` with [nginx.conf](nginx.conf) in this directory.
 $ nginx -p "$PWD" -c nginx.conf -g 'daemon off; pid /dev/null; error_log stderr;'
 ```
 
-Then open https://localhost:4433 in your browser.
+Then open https://localhost:1443 in your browser.
