@@ -36,8 +36,8 @@ module Biryani
       Ractor.make_shareable(REQUIRED_PSEUDO_HEADER_FIELDS)
 
       def initialize
-        @pseudo_fields = {}
-        @fields = {}
+        @pseudo_fields = {} # Hash<String, String>
+        @fields = {} # Hash<String, Array<String>>
       end
 
       # @param name [String]
