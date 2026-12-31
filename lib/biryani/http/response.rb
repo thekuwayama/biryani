@@ -8,7 +8,7 @@ module Biryani
       attr_accessor :status, :fields, :content
 
       # @param status [Integer]
-      # @param fields [Hash<String, Array<String>>]
+      # @param fields [Hash<String, Array<String>>] names are converted to lowercase by ResponseParser
       # @param content [String, nil]
       def initialize(status, fields, content)
         @status = status
