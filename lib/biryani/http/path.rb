@@ -1,8 +1,10 @@
+# frozen_string_literal: true
+
 module Biryani
   module HTTP
     module Path
       ORIGIN_FORM = %r{\A/[^\x00-\x20\x7f#]*\z}n
-      ASTERISK_FORM = '*'.freeze
+      ASTERISK_FORM = '*'
 
       private_constant :ORIGIN_FORM, :ASTERISK_FORM
       Ractor.make_shareable(ORIGIN_FORM)

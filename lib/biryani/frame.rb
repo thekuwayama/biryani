@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 module Biryani
   module FrameType
     DATA          = 0x00
