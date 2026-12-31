@@ -61,7 +61,7 @@ module Biryani
 
       # @return [String]
       def content
-        @res.content.b
+        @res.content.to_s.b
       end
 
       # @param encoder [Encoder]
