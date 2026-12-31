@@ -96,7 +96,7 @@ module Biryani
     #
     # @return [String]
     def self.to_binary_s_header(payload_length, f_type, flags, stream_id)
-      [payload_length, f_type, flags, stream_id].pack('NCCN')[1..]
+      [(payload_length << 8) | f_type, flags, stream_id].pack('NCN')
     end
 
     # @param io [IO::Buffer]
