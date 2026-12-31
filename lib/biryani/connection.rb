@@ -131,7 +131,7 @@ module Biryani
     def do_recv_dispatch(frame)
       receiving_continuation_stream_id = @streams_ctx.receiving_continuation_stream_id
       return [ConnectionError.new(ErrorCode::PROTOCOL_ERROR, "invalid frame type #{format('0x%02x', frame.f_type)} for stream identifier #{format('0x%02x', frame.stream_id)}")] \
-        if !receiving_continuation_stream_id.nil? && frame.stream_id != receiving_continuation_stream_id
+        if !receiving_continuation_stream_id.nil? && (frame.stream_id != receiving_continuation_stream_id || FrameType.unknown?(frame.f_type))
 
       if frame.stream_id.zero?
         handle_connection_frame(frame)
@@ -231,10 +231,6 @@ module Biryani
 
         max_frame_size = @peer_settings[SettingsID::SETTINGS_MAX_FRAME_SIZE]
         @data_buffer.take!(@send_window, @streams_ctx, max_frame_size)
-      else
-        # ignore UNKNOWN Frame
-
-        []
       end
     end
     # rubocop: enable Metrics/AbcSize
@@ -261,7 +257,9 @@ module Biryani
         # https://datatracker.ietf.org/doc/html/rfc9113#section-5.1-7.14.4
         @streams_ctx.closed?(stream_id)
       else
-        false
+        # Implementations MUST ignore and discard frames of unknown types.
+        # https://datatracker.ietf.org/doc/html/rfc9113#section-4.1-4.4.1
+        FrameType.unknown?(frame.f_type)
       end
     end
 
