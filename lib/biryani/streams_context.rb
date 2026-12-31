@@ -60,6 +60,8 @@ module Biryani
 
     # @return [Integer]
     def count_active
+      # the number of "open" and "half-closed" streams; @h has no "idle" or "reserved" streams here
+      # https://datatracker.ietf.org/doc/html/rfc9113#section-5.1.2-2
       @h.length - @closed_stream_ids.length
     end
 
