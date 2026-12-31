@@ -97,5 +97,29 @@ RSpec.describe Connection do
       expect(streams_ctx4[2].send_window.length).to eq 65_535
       expect(data_buffer.length).to eq 1
     end
+
+    let(:headers5) do
+      Frame::Headers.new(true, true, 2, nil, nil, 'this is dummy', nil)
+    end
+    let(:send_window5) do
+      Window.new(65_535)
+    end
+    let(:streams_ctx5) do
+      streams_ctx = StreamsContext.new(do_nothing_spawner, Ractor::Port.new)
+      streams_ctx.new_context(1, 65_535, 65_535)
+      streams_ctx.new_context(2, 65_535, 65_535)
+      streams_ctx[2].send_window.consume!(65_535)
+      streams_ctx[2].send_window.update!(65_530)
+      streams_ctx
+    end
+    it 'should not send' do
+      streams_ctx5[2].state_transition!(headers5, :recv)
+      datas = Connection.data_binaries(2, 'Hello, world!'.b, send_window5, 16_384, streams_ctx5, data_buffer)
+      expect(datas).to eq []
+      expect(send_window5.length).to eq 65_535
+      expect(streams_ctx5[1].send_window.length).to eq 65_535
+      expect(streams_ctx5[2].send_window.length).to eq(-5)
+      expect(data_buffer.length).to eq 1
+    end
   end
 end

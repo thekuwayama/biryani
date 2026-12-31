@@ -92,7 +92,7 @@ module Biryani
     # @return [Array<Object>] frames
     # @return [String]
     def sendable_datas(stream_id, data, send_window, max_frame_size)
-      len = [data.bytesize, send_window.length, @h[stream_id].send_window.length].min
+      len = [data.bytesize, send_window.length, @h[stream_id].send_window.length].min.clamp(0..)
 
       payload = data[0...len]
       remaining = data[len..] || ''
