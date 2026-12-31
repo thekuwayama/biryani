@@ -19,12 +19,12 @@ module Biryani
     def take!(send_window, streams_ctx, max_frame_size)
       datas = []
       @buffer.each do |stream_id, data|
-        frames, remains = streams_ctx.sendable_datas(stream_id, data, send_window, max_frame_size)
+        frames, remaining = streams_ctx.sendable_datas(stream_id, data, send_window, max_frame_size)
         datas.concat(frames)
-        if remains.empty?
+        if remaining.empty?
           @buffer.delete(stream_id)
         else
-          @buffer[stream_id] = remains
+          @buffer[stream_id] = remaining
         end
 
         len = frames.sum(&:length)

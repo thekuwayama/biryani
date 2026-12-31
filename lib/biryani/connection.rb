@@ -279,8 +279,9 @@ module Biryani
 
       fragment, data = self.class.http_response(res, @encoder)
       max_frame_size = @peer_settings[SettingsID::SETTINGS_MAX_FRAME_SIZE]
-      self.class.send_headers(io, stream_id, fragment, data.empty?, max_frame_size, @streams_ctx)
-      self.class.send_data(io, stream_id, data, @send_window, max_frame_size, @streams_ctx, @data_buffer) unless data.empty?
+      headers = self.class.headers_binaries(stream_id, fragment, data.empty?, max_frame_size, @streams_ctx)
+      datas = data.empty? ? [] : self.class.data_binaries(stream_id, data, @send_window, max_frame_size, @streams_ctx, @data_buffer)
+      io.write(*headers, *datas)
     end
 
     def close
@@ -350,33 +351,34 @@ module Biryani
       io.flush if flush
     end
 
-    # @param io [IO]
     # @param stream_id [Integer]
     # @param data [String]
     # @param send_window [Window]
     # @param max_frame_size [Integer]
     # @param streams_ctx [StreamsContext]
     # @param data_buffer [DataBuffer]
-    def self.send_data(io, stream_id, data, send_window, max_frame_size, streams_ctx, data_buffer)
-      frames, remains = streams_ctx.sendable_datas(stream_id, data, send_window, max_frame_size)
+    #
+    # @return [Array<String>]
+    def self.data_binaries(stream_id, data, send_window, max_frame_size, streams_ctx, data_buffer)
+      frames, remaining = streams_ctx.sendable_datas(stream_id, data, send_window, max_frame_size)
+      data_buffer.store(stream_id, remaining) unless remaining.empty?
 
-      frames.each do |frame|
-        do_send(io, frame, false)
+      frames.map do |frame|
         send_window.consume!(frame.length)
         streams_ctx[stream_id].send_window.consume!(frame.length)
         transition_stream_state_send(frame, streams_ctx)
+        frame.to_binary_s
       end
-
-      data_buffer.store(stream_id, remains) unless remains.empty?
     end
 
-    # @param io [IO]
     # @param stream_id [Integer]
     # @param fragment [String]
     # @param only_headers [Boolean]
     # @param max_frame_size [Integer]
     # @param streams_ctx [StreamsContext]
-    def self.send_headers(io, stream_id, fragment, only_headers, max_frame_size, streams_ctx)
+    #
+    # @return [Array<String>]
+    def self.headers_binaries(stream_id, fragment, only_headers, max_frame_size, streams_ctx)
       fragments = Biryani.split_bytes(fragment, max_frame_size)
       frames = fragments.each_with_index.map do |s, index|
         end_headers = index == fragments.length - 1
@@ -387,9 +389,9 @@ module Biryani
         end
       end
 
-      frames.each do |frame|
-        do_send(io, frame, false)
+      frames.map do |frame|
         transition_stream_state_send(frame, streams_ctx)
+        frame.to_binary_s
       end
     end
 
