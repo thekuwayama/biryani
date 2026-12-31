@@ -30,6 +30,10 @@ module Biryani
     end
 
     class RequestBuilder
+      FIELD_NAME = /\A:?[\x21-\x39\x3b-\x40\x5b-\x7e]+\z/n
+
+      private_constant :FIELD_NAME
+
       def initialize
         @pseudo_fields = PseudoFields.new
         @fields = {} # Hash<String, Array<String>>
@@ -39,26 +43,19 @@ module Biryani
       # @param value [String]
       #
       # @raise [Error::MalformedRequestError]
-      # rubocop: disable Metrics/CyclomaticComplexity
-      # rubocop: disable Metrics/PerceivedComplexity
       def field(name, value)
         # `Ractor.send(req, move: true)` moves entries in HPACK::DynamicTable; therefore, a `dup` call is required.
         value = value.dup
+        self.class.validate_field(name, value)
 
         if name.start_with?(':')
           raise Error::MalformedRequestError, 'appear pseudo-header fields after regular fields' unless @fields.empty?
 
           pseudo_field(name, value)
         else
-          raise Error::MalformedRequestError, 'field name has uppercase letter' if name.match?(/[A-Z]/)
-          raise Error::MalformedRequestError, 'connection-specific field is forbidden' if name == 'connection'
-          raise Error::MalformedRequestError, '`TE` field has a value other than `trailers`' if name == 'te' && value != 'trailers'
-
           (@fields[name] ||= []) << value
         end
       end
-      # rubocop: enable Metrics/CyclomaticComplexity
-      # rubocop: enable Metrics/PerceivedComplexity
 
       # @param arr [Array]
       #
@@ -77,6 +74,22 @@ module Biryani
       def build(s)
         self.class.build(@pseudo_fields, @fields, s)
       end
+
+      # @param name [String]
+      # @param value [String]
+      #
+      # @raise [Error::MalformedRequestError]
+      # rubocop: disable Metrics/CyclomaticComplexity
+      def self.validate_field(name, value)
+        # https://datatracker.ietf.org/doc/html/rfc9113#section-8.2.1
+        raise Error::MalformedRequestError, 'invalid field name' unless name.match?(FIELD_NAME)
+        raise Error::MalformedRequestError, 'field value contains NUL, LF or CR' if value.count("\0\r\n").positive?
+        raise Error::MalformedRequestError, 'field value starts/ends with SP or HTAB' if value.start_with?(' ', "\t") || value.end_with?(' ', "\t")
+        # https://datatracker.ietf.org/doc/html/rfc9113#section-8.2.2
+        raise Error::MalformedRequestError, 'connection-specific field is forbidden' if name == 'connection'
+        raise Error::MalformedRequestError, '`TE` field has a value other than `trailers`' if name == 'te' && value != 'trailers'
+      end
+      # rubocop: enable Metrics/CyclomaticComplexity
 
       # @param pseudo_fields [PseudoFields]
       # @param fields [Hash<String, Array<String>>]
