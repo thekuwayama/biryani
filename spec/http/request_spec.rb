@@ -36,10 +36,6 @@ RSpec.describe HTTP::RequestBuilder do
   end
 
   context 'build' do
-    def pseudo_fields(hash)
-      hash.each_with_object(HTTP::PseudoFields.new) { |(name, value), acc| acc.public_send("#{name}=", value) }
-    end
-
     let(:request) do
       HTTP::RequestBuilder.build(pseudo_fields(method: 'get', scheme: 'http', path: '/', authority: 'localhost:8888'), { 'key' => ['value'] }, '')
     end
