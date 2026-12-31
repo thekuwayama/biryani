@@ -1,7 +1,6 @@
 module Biryani
   class StreamsContext
-    attr_accessor :tx
-    attr_reader :receiving_continuation_stream_id, :closed_stream_ids, :last_stream_id
+    attr_reader :receiving_continuation_stream_id, :last_stream_id
 
     # @param spawner [Stream::Spawner, Stream::Pool]
     # @param tx [Ractor::Port]
@@ -47,11 +46,6 @@ module Biryani
     # @return [Integer]
     def length
       @h.length
-    end
-
-    # @return [Boolean]
-    def empty?
-      @h.empty?
     end
 
     def each(&block)
@@ -125,8 +119,7 @@ module Biryani
   end
 
   class StreamContext
-    attr_accessor :send_window, :recv_window, :fragment, :content
-    attr_reader :stream_id
+    attr_reader :stream_id, :send_window, :recv_window, :fragment, :content
 
     # @param stream_id [Integer]
     # @param send_initial_window_size [Integer]
@@ -169,11 +162,6 @@ module Biryani
     # @return [Boolean]
     def idle?
       @state.idle?
-    end
-
-    # @return [Boolean]
-    def active?
-      @state.active?
     end
 
     # @return [Boolean]

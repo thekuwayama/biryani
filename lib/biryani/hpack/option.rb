@@ -1,8 +1,6 @@
 module Biryani
   module HPACK
     class Some
-      attr_reader :index, :value
-
       def initialize(index, value)
         @index = index
         @value = value
