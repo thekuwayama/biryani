@@ -36,8 +36,12 @@ RSpec.describe HTTP::RequestBuilder do
   end
 
   context 'build' do
+    def pseudo_fields(hash)
+      hash.each_with_object(HTTP::PseudoFields.new) { |(name, value), acc| acc.public_send("#{name}=", value) }
+    end
+
     let(:request) do
-      HTTP::RequestBuilder.build({ ':method' => 'get', ':scheme' => 'http', ':path' => '/', ':authority' => 'localhost:8888' }, { 'key' => ['value'] }, '')
+      HTTP::RequestBuilder.build(pseudo_fields(method: 'get', scheme: 'http', path: '/', authority: 'localhost:8888'), { 'key' => ['value'] }, '')
     end
     it 'should build' do
       expect(request).to be_kind_of HTTP::Request
@@ -51,7 +55,7 @@ RSpec.describe HTTP::RequestBuilder do
     end
 
     let(:request_with_host) do
-      HTTP::RequestBuilder.build({ ':method' => 'GET', ':scheme' => 'http', ':path' => '/' }, { 'host' => ['localhost:8888'] }, '')
+      HTTP::RequestBuilder.build(pseudo_fields(method: 'GET', scheme: 'http', path: '/'), { 'host' => ['localhost:8888'] }, '')
     end
     it 'should build with host' do
       expect(request_with_host).to be_kind_of HTTP::Request
@@ -59,13 +63,13 @@ RSpec.describe HTTP::RequestBuilder do
     end
 
     it 'should not build' do
-      expect { HTTP::RequestBuilder.build({ ':scheme' => 'http', ':path' => '/', ':authority' => 'localhost:8888' }, {}, '') }.to raise_error HTTP::Error::MalformedRequestError
-      expect { HTTP::RequestBuilder.build({ ':method' => 'GET', ':scheme' => 'http', ':path' => '/', ':authority' => 'localhost:8888' }, { 'content-length' => ['4'] }, '123') }
+      expect { HTTP::RequestBuilder.build(pseudo_fields(scheme: 'http', path: '/', authority: 'localhost:8888'), {}, '') }.to raise_error HTTP::Error::MalformedRequestError
+      expect { HTTP::RequestBuilder.build(pseudo_fields(method: 'GET', scheme: 'http', path: '/', authority: 'localhost:8888'), { 'content-length' => ['4'] }, '123') }
         .to raise_error HTTP::Error::MalformedRequestError
-      expect { HTTP::RequestBuilder.build({ ':method' => 'GET', ':scheme' => 'http', ':path' => '/' }, {}, '') }.to raise_error HTTP::Error::MalformedRequestError
-      expect { HTTP::RequestBuilder.build({ ':method' => 'GET', ':scheme' => 'http', ':path' => '/', ':authority' => 'localhost:8888' }, { 'host' => ['example.com'] }, '') }
+      expect { HTTP::RequestBuilder.build(pseudo_fields(method: 'GET', scheme: 'http', path: '/'), {}, '') }.to raise_error HTTP::Error::MalformedRequestError
+      expect { HTTP::RequestBuilder.build(pseudo_fields(method: 'GET', scheme: 'http', path: '/', authority: 'localhost:8888'), { 'host' => ['example.com'] }, '') }
         .to raise_error HTTP::Error::MalformedRequestError
-      expect { HTTP::RequestBuilder.build({ ':method' => 'GET', ':scheme' => 'http', ':path' => '/' }, { 'host' => ['localhost:8888', 'localhost:8888'] }, '') }
+      expect { HTTP::RequestBuilder.build(pseudo_fields(method: 'GET', scheme: 'http', path: '/'), { 'host' => ['localhost:8888', 'localhost:8888'] }, '') }
         .to raise_error HTTP::Error::MalformedRequestError
     end
   end

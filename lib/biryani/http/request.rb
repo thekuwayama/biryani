@@ -30,13 +30,8 @@ module Biryani
     end
 
     class RequestBuilder
-      PSEUDO_HEADER_FIELDS = [':authority', ':method', ':path', ':scheme'].freeze
-      Ractor.make_shareable(PSEUDO_HEADER_FIELDS)
-      REQUIRED_PSEUDO_HEADER_FIELDS = [':method', ':path', ':scheme'].freeze
-      Ractor.make_shareable(REQUIRED_PSEUDO_HEADER_FIELDS)
-
       def initialize
-        @pseudo_fields = {} # Hash<String, String>
+        @pseudo_fields = PseudoFields.new
         @fields = {} # Hash<String, Array<String>>
       end
 
@@ -51,12 +46,9 @@ module Biryani
         value = value.dup
 
         if name.start_with?(':')
-          raise Error::MalformedRequestError, 'unknown pseudo-header field name' unless PSEUDO_HEADER_FIELDS.include?(name)
           raise Error::MalformedRequestError, 'appear pseudo-header fields after regular fields' unless @fields.empty?
-          raise Error::MalformedRequestError, 'duplicated pseudo-header fields' if @pseudo_fields.key?(name)
-          raise Error::MalformedRequestError, "invalid `#{name}` field" if value.empty?
 
-          @pseudo_fields[name] = value
+          pseudo_field(name, value)
         else
           raise Error::MalformedRequestError, 'field name has uppercase letter' if name.match?(/[A-Z]/)
           raise Error::MalformedRequestError, 'connection-specific field is forbidden' if name == 'connection'
@@ -86,7 +78,7 @@ module Biryani
         self.class.build(@pseudo_fields, @fields, s)
       end
 
-      # @param pseudo_fields [Hash<String, String>]
+      # @param pseudo_fields [PseudoFields]
       # @param fields [Hash<String, Array<String>>]
       # @param s [String]
       #
@@ -94,18 +86,17 @@ module Biryani
       #
       # @raise [Error::MalformedRequestError]
       def self.build(pseudo_fields, fields, s)
-        # https://datatracker.ietf.org/doc/html/rfc9113#section-8.3.1-3
-        raise Error::MalformedRequestError, 'missing pseudo-header fields' unless REQUIRED_PSEUDO_HEADER_FIELDS.all? { |x| pseudo_fields.key?(x) }
+        raise Error::MalformedRequestError, 'missing pseudo-header fields' if pseudo_fields.missing?
         raise Error::MalformedRequestError, 'invalid content-length' if fields.key?('content-length') && !s.empty? && s.length != fields['content-length'][0].to_i
 
         authority = authority(pseudo_fields, fields)
-        method = pseudo_fields[':method'].upcase
-        path, query = Path.parse(pseudo_fields[':path'], method)
+        method = pseudo_fields.method.upcase
+        path, query = Path.parse(pseudo_fields.path, method)
         fields['cookie'] = [fields['cookie'].join('; ')] if fields.key?('cookie')
-        Request.new(method, pseudo_fields[':scheme'], authority, path, query, fields, s)
+        Request.new(method, pseudo_fields.scheme, authority, path, query, fields, s)
       end
 
-      # @param pseudo_fields [Hash<String, String>]
+      # @param pseudo_fields [PseudoFields]
       # @param fields [Hash<String, Array<String>>]
       #
       # @return [String]
@@ -118,7 +109,7 @@ module Biryani
         # https://datatracker.ietf.org/doc/html/rfc9110#section-5.3-3
         raise Error::MalformedRequestError, 'duplicated host fields' if !host.nil? && host.length > 1
 
-        authority = pseudo_fields[':authority']
+        authority = pseudo_fields.authority
         # https://datatracker.ietf.org/doc/html/rfc9113#section-8.3.1-2.3.3
         raise Error::MalformedRequestError, 'mismatched :authority and host fields' if !authority.nil? && !host.nil? && authority.downcase != host[0].downcase
 
@@ -131,6 +122,27 @@ module Biryani
       end
       # rubocop: enable Metrics/CyclomaticComplexity
       # rubocop: enable Metrics/PerceivedComplexity
+
+      private
+
+      # @param name [String]
+      # @param value [String]
+      #
+      # @raise [Error::MalformedRequestError]
+      def pseudo_field(name, value)
+        case name
+        when ':method'
+          @pseudo_fields.method = value
+        when ':scheme'
+          @pseudo_fields.scheme = value
+        when ':authority'
+          @pseudo_fields.authority = value
+        when ':path'
+          @pseudo_fields.path = value
+        else
+          raise Error::MalformedRequestError, 'unknown pseudo-header field name'
+        end
+      end
     end
   end
 end
