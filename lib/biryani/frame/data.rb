@@ -32,12 +32,12 @@ module Biryani
 
       # @return [String]
       def to_binary_s
-        payload_length = length
         flags = Frame.to_flags(padded: padded?, end_stream: end_stream?)
-        pad_length = padded? ? @padding.bytesize.chr : ''
-        padding = @padding || ''
-
-        Frame.to_binary_s_header(payload_length, @f_type, flags, @stream_id) + pad_length + @data + padding
+        s = Frame.to_binary_s_header(length, @f_type, flags, @stream_id)
+        s << @padding.bytesize if padded?
+        s << @data
+        s << @padding if padded?
+        s
       end
 
       # @param s [String]
