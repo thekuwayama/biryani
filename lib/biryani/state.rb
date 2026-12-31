@@ -358,11 +358,6 @@ module Biryani
     end
 
     # @return [Boolean]
-    def active?
-      !%i[idle reserved_local reserved_remote closed].include?(@state)
-    end
-
-    # @return [Boolean]
     def half_closed_remote?
       @state == :half_closed_remote
     end
