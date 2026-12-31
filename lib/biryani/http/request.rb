@@ -31,8 +31,10 @@ module Biryani
 
     class RequestBuilder
       FIELD_NAME = /\A:?[\x21-\x39\x3b-\x40\x5b-\x7e]+\z/n
+      CONNECTION_SPECIFIC_FIELDS = %w[connection proxy-connection keep-alive transfer-encoding upgrade].freeze
 
-      private_constant :FIELD_NAME
+      private_constant :FIELD_NAME, :CONNECTION_SPECIFIC_FIELDS
+      Ractor.make_shareable(CONNECTION_SPECIFIC_FIELDS)
 
       def initialize
         @pseudo_fields = PseudoFields.new
@@ -86,7 +88,7 @@ module Biryani
         raise Error::MalformedRequestError, 'field value contains NUL, LF or CR' if value.count("\0\r\n").positive?
         raise Error::MalformedRequestError, 'field value starts/ends with SP or HTAB' if value.start_with?(' ', "\t") || value.end_with?(' ', "\t")
         # https://datatracker.ietf.org/doc/html/rfc9113#section-8.2.2
-        raise Error::MalformedRequestError, 'connection-specific field is forbidden' if name == 'connection'
+        raise Error::MalformedRequestError, 'connection-specific field is forbidden' if CONNECTION_SPECIFIC_FIELDS.include?(name)
         raise Error::MalformedRequestError, '`TE` field has a value other than `trailers`' if name == 'te' && value != 'trailers'
       end
       # rubocop: enable Metrics/CyclomaticComplexity

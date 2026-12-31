@@ -44,6 +44,11 @@ RSpec.describe HTTP::RequestBuilder do
       end
       expect { builder.field(':method', "GET\r\n") }.to raise_error HTTP::Error::MalformedRequestError
     end
+    it 'should not field with connection-specific name' do
+      %w[proxy-connection keep-alive transfer-encoding upgrade].each do |name|
+        expect { builder.field(name, 'value') }.to raise_error HTTP::Error::MalformedRequestError
+      end
+    end
     it 'should field with valid value' do
       ['', 'a b', "a\tb", "\xff".b].each do |value|
         expect { builder.field('key', value) }.not_to raise_error
