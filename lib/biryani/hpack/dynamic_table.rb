@@ -27,18 +27,16 @@ module Biryani
       # @param name [String]
       # @param value [String]
       #
-      # @return [Array]
-      # @return [Integer]
+      # @return [Integer, nil]
       def find_field(name, value)
-        @table.each_with_index.find { |nv, _| nv[0] == name && nv[1] == value }
+        @table.index { |n, v| n == name && v == value }
       end
 
       # @param name [String]
       #
-      # @return [Array]
-      # @return [Integer]
+      # @return [Integer, nil]
       def find_name(name)
-        @table.each_with_index.find { |nv, _| nv[0] == name }
+        @table.index { |n, _| n == name }
       end
 
       # @param name [Integer]
