@@ -36,8 +36,8 @@ module Biryani
       Ractor.make_shareable(REQUIRED_PSEUDO_HEADER_FIELDS)
 
       def initialize
-        @h = {}
-        @regular_field_appeared = false
+        @pseudo_fields = {}
+        @fields = {}
       end
 
       # @param name [String]
@@ -49,18 +49,18 @@ module Biryani
       def field(name, value)
         if name.start_with?(':')
           raise Error::MalformedRequestError, 'unknown pseudo-header field name' unless PSEUDO_HEADER_FIELDS.include?(name)
-          raise Error::MalformedRequestError, 'appear pseudo-header fields after regular fields' if @regular_field_appeared
-          raise Error::MalformedRequestError, 'duplicated pseudo-header fields' if @h.key?(name)
+          raise Error::MalformedRequestError, 'appear pseudo-header fields after regular fields' unless @fields.empty?
+          raise Error::MalformedRequestError, 'duplicated pseudo-header fields' if @pseudo_fields.key?(name)
           raise Error::MalformedRequestError, "invalid `#{name}` field" if value.empty?
+
+          @pseudo_fields[name] = value
         else
           raise Error::MalformedRequestError, 'field name has uppercase letter' if name.match?(/[A-Z]/)
           raise Error::MalformedRequestError, 'connection-specific field is forbidden' if name == 'connection'
           raise Error::MalformedRequestError, '`TE` field has a value other than `trailers`' if name == 'te' && value != 'trailers'
 
-          @regular_field_appeared = true
+          (@fields[name] ||= []) << value
         end
-
-        (@h[name] ||= []) << value
       end
       # rubocop: enable Metrics/CyclomaticComplexity
       # rubocop: enable Metrics/PerceivedComplexity
@@ -81,42 +81,42 @@ module Biryani
       # @raise [Error::MalformedRequestError]
       def build(s)
         # `Ractor.send(req, move: true)` moves entries in HPACK::DynamicTable; therefore, a `dup` call is required.
-        h = @h.transform_values { |x| x.map(&:dup) }
-        self.class.build(h, s)
+        self.class.build(@pseudo_fields.transform_values(&:dup), @fields.transform_values { |x| x.map(&:dup) }, s)
       end
 
-      # @param h [Hash<String, Array<String>>]
+      # @param pseudo_fields [Hash<String, String>]
+      # @param fields [Hash<String, Array<String>>]
       # @param s [String]
       #
       # @return [Request]
       #
       # @raise [Error::MalformedRequestError]
-      def self.build(h, s)
+      def self.build(pseudo_fields, fields, s)
         # https://datatracker.ietf.org/doc/html/rfc9113#section-8.3.1-3
-        raise Error::MalformedRequestError, 'missing pseudo-header fields' unless REQUIRED_PSEUDO_HEADER_FIELDS.all? { |x| h.key?(x) }
-        raise Error::MalformedRequestError, 'invalid content-length' if h.key?('content-length') && !s.empty? && s.length != h['content-length'][0].to_i
+        raise Error::MalformedRequestError, 'missing pseudo-header fields' unless REQUIRED_PSEUDO_HEADER_FIELDS.all? { |x| pseudo_fields.key?(x) }
+        raise Error::MalformedRequestError, 'invalid content-length' if fields.key?('content-length') && !s.empty? && s.length != fields['content-length'][0].to_i
 
-        authority = authority(h)
-        scheme = h[':scheme'][0]
-        method = h[':method'][0].upcase
-        path, query = Path.parse(h[':path'][0], method)
-        h['cookie'] = [h['cookie'].join('; ')] if h.key?('cookie')
-        Request.new(method, scheme, authority, path, query, h.except(*PSEUDO_HEADER_FIELDS), s)
+        authority = authority(pseudo_fields, fields)
+        method = pseudo_fields[':method'].upcase
+        path, query = Path.parse(pseudo_fields[':path'], method)
+        fields['cookie'] = [fields['cookie'].join('; ')] if fields.key?('cookie')
+        Request.new(method, pseudo_fields[':scheme'], authority, path, query, fields, s)
       end
 
-      # @param h [Hash<String, Array<String>>]
+      # @param pseudo_fields [Hash<String, String>]
+      # @param fields [Hash<String, Array<String>>]
       #
       # @return [String]
       #
       # @raise [Error::MalformedRequestError]
       # rubocop: disable Metrics/CyclomaticComplexity
       # rubocop: disable Metrics/PerceivedComplexity
-      def self.authority(h)
-        host = h['host']
+      def self.authority(pseudo_fields, fields)
+        host = fields['host']
         # https://datatracker.ietf.org/doc/html/rfc9110#section-5.3-3
         raise Error::MalformedRequestError, 'duplicated host fields' if !host.nil? && host.length > 1
 
-        authority = h[':authority']&.first
+        authority = pseudo_fields[':authority']
         # https://datatracker.ietf.org/doc/html/rfc9113#section-8.3.1-2.3.3
         raise Error::MalformedRequestError, 'mismatched :authority and host fields' if !authority.nil? && !host.nil? && authority.downcase != host[0].downcase
 
