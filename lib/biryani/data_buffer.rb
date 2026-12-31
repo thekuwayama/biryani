@@ -35,6 +35,11 @@ module Biryani
       datas
     end
 
+    # @param stream_id [Integer]
+    def delete(stream_id)
+      @buffer.delete(stream_id)
+    end
+
     # @return [Integer]
     def length
       @buffer.length

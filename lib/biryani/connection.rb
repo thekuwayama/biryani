@@ -117,6 +117,7 @@ module Biryani
           end
 
           close if self.class.transition_stream_state_send(reply_frame, @streams_ctx)
+          @data_buffer.delete(reply_frame.stream_id) if reply_frame.f_type == FrameType::RST_STREAM
         end
       end
     end
@@ -221,6 +222,7 @@ module Biryani
         []
       when FrameType::RST_STREAM
         self.class.handle_rst_stream(frame, ctx)
+        @data_buffer.delete(stream_id)
 
         []
       when FrameType::WINDOW_UPDATE

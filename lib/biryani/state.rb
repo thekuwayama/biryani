@@ -1,4 +1,5 @@
 module Biryani
+  # rubocop: disable Metrics/ClassLength
   class State
     def initialize
       @state = :idle
@@ -50,170 +51,283 @@ module Biryani
     # @raise [StandardError]
     #
     # @return [Symbol, ConnectionError]
+    def self.next(state, frame, direction)
+      direction == :send ? next_send(state, frame) : next_recv(state, frame)
+    end
+
+    # @param state [Symbol]
+    # @param frame [Object]
+    #
+    # @raise [StandardError]
+    #
+    # @return [Symbol]
     # rubocop: disable Metrics/AbcSize
     # rubocop: disable Metrics/CyclomaticComplexity
     # rubocop: disable Metrics/MethodLength
     # rubocop: disable Metrics/PerceivedComplexity
-    def self.next(state, frame, direction)
+    def self.next_send(state, frame)
       typ = frame.f_type
-      case [state, direction, typ]
-      # idle
-      in [:idle, :send, FrameType::PUSH_PROMISE]
-        :reserved_local
-      in [:idle, :recv, FrameType::HEADERS] if frame.end_stream? && frame.end_headers?
-        :half_closed_remote
-      in [:idle, :recv, FrameType::HEADERS] if frame.end_headers?
-        :receiving_data
-      in [:idle, :recv, FrameType::HEADERS] if frame.end_stream?
-        :receiving_continuation
-      in [:idle, :recv, FrameType::HEADERS]
-        :receiving_continuation_and_data
-      in [:idle, :recv, FrameType::PRIORITY]
-        state
-
-      # receiving_continuation_and_data
-      in [:receiving_continuation_and_data, :recv, FrameType::WINDOW_UPDATE]
-        state
-      in [:receiving_continuation_and_data, :recv, FrameType::CONTINUATION] if frame.end_headers?
-        :receiving_data
-      in [:receiving_continuation_and_data, :recv, FrameType::CONTINUATION]
-        state
-      in [:receiving_continuation_and_data, _, FrameType::RST_STREAM]
-        :closed
-
-      # receiving_continuation
-      in [:receiving_continuation, :recv, FrameType::DATA] if frame.end_stream?
-        :half_closed_remote
-      in [:receiving_continuation, :recv, FrameType::DATA]
-        :receiving_data
-      in [:receiving_continuation, :recv, FrameType::WINDOW_UPDATE]
-        state
-      in [:receiving_continuation, :recv, FrameType::CONTINUATION] if frame.end_headers?
-        :half_closed_remote
-      in [:receiving_continuation, :recv, FrameType::CONTINUATION]
-        state
-      in [:receiving_continuation, _, FrameType::RST_STREAM]
-        :closed
-
-      # receiving_data
-      in [:receiving_data, :recv, FrameType::DATA] if frame.end_stream?
-        :half_closed_remote
-      in [:receiving_data, :recv, FrameType::DATA]
-        state
-      in [:receiving_data, :recv, FrameType::HEADERS] if !frame.end_stream?
-        unexpected(ErrorCode::PROTOCOL_ERROR, state, typ, direction)
-      in [:receiving_data, :recv, FrameType::HEADERS] if frame.end_headers?
-        :half_closed_remote
-      in [:receiving_data, :recv, FrameType::HEADERS]
-        :receiving_trailer_continuation
-      in [:receiving_data, :recv, FrameType::PRIORITY]
-        state
-      in [:receiving_data, _, FrameType::RST_STREAM]
-        :closed
-      in [:receiving_data, _, FrameType::WINDOW_UPDATE]
-        state
-
-      # receiving_trailer_headers
-      in [:receiving_trailer_headers, :recv, FrameType::HEADERS] if !frame.end_stream?
-        unexpected(ErrorCode::PROTOCOL_ERROR, state, typ, direction)
-      in [:receiving_trailer_headers, :recv, FrameType::HEADERS] if frame.end_headers?
-        :half_closed_remote
-      in [:receiving_trailer_headers, :recv, FrameType::HEADERS]
-        :receiving_trailer_continuation
-      in [:receiving_trailer_headers, :recv, FrameType::WINDOW_UPDATE]
-        state
-
-      # receiving_trailer_continuation
-      in [:receiving_trailer_continuation, :recv, FrameType::WINDOW_UPDATE]
-        state
-      in [:receiving_trailer_continuation, :recv, FrameType::CONTINUATION] if frame.end_headers?
-        :half_closed_remote
-      in [:receiving_trailer_continuation, :recv, FrameType::CONTINUATION]
-        :receiving_trailer_continuation
-      in [:receiving_trailer_continuation, _, FrameType::RST_STREAM]
-        :closed
-
-      # reserved_remote
-      in [:reserved_remote, _, _]
+      case state
+      when :idle
+        case typ
+        in FrameType::PUSH_PROMISE
+          :reserved_local
+        else
+          unreachable(state, typ, :send)
+        end
+      when :receiving_continuation_and_data
+        case typ
+        in FrameType::RST_STREAM
+          :closed
+        else
+          unreachable(state, typ, :send)
+        end
+      when :receiving_continuation
+        case typ
+        in FrameType::RST_STREAM
+          :closed
+        else
+          unreachable(state, typ, :send)
+        end
+      when :receiving_data
+        case typ
+        in FrameType::WINDOW_UPDATE
+          state
+        in FrameType::RST_STREAM
+          :closed
+        else
+          unreachable(state, typ, :send)
+        end
+      when :receiving_trailer_continuation
+        case typ
+        in FrameType::RST_STREAM
+          :closed
+        else
+          unreachable(state, typ, :send)
+        end
+      when :reserved_remote, :reserved_local
         # TODO
         state
+      when :half_closed_remote
+        case typ
+        in FrameType::HEADERS if frame.end_headers? && !frame.end_stream?
+          :sending_data
+        in FrameType::HEADERS if frame.end_headers?
+          :closed
+        in FrameType::HEADERS if frame.end_stream?
+          :sending_continuation
+        in FrameType::HEADERS
+          :sending_continuation_and_data
+        in FrameType::RST_STREAM
+          :closed
+        in FrameType::WINDOW_UPDATE
+          state
+        else
+          unreachable(state, typ, :send)
+        end
+      when :sending_continuation_and_data
+        case typ
+        in FrameType::CONTINUATION if frame.end_headers?
+          :sending_data
+        in FrameType::CONTINUATION
+          state
+        in FrameType::RST_STREAM
+          :closed
+        else
+          unreachable(state, typ, :send)
+        end
+      when :sending_continuation
+        case typ
+        in FrameType::CONTINUATION if frame.end_headers?
+          :closed
+        in FrameType::CONTINUATION
+          state
+        in FrameType::RST_STREAM
+          :closed
+        else
+          unreachable(state, typ, :send)
+        end
+      when :sending_data
+        case typ
+        in FrameType::DATA if frame.end_stream?
+          :closed
+        in FrameType::DATA
+          state
+        in FrameType::RST_STREAM
+          :closed
+        else
+          unreachable(state, typ, :send)
+        end
+      else
+        unreachable(state, typ, :send)
+      end
+    end
+    # rubocop: enable Metrics/AbcSize
+    # rubocop: enable Metrics/CyclomaticComplexity
+    # rubocop: enable Metrics/MethodLength
+    # rubocop: enable Metrics/PerceivedComplexity
 
-      # reserved_local
-      in [:reserved_local, _, _]
+    # @param state [Symbol]
+    # @param frame [Object]
+    #
+    # @return [Symbol, ConnectionError]
+    # rubocop: disable Metrics/AbcSize
+    # rubocop: disable Metrics/CyclomaticComplexity
+    # rubocop: disable Metrics/MethodLength
+    # rubocop: disable Metrics/PerceivedComplexity
+    def self.next_recv(state, frame)
+      typ = frame.f_type
+      case state
+      when :idle
+        case typ
+        in FrameType::HEADERS if frame.end_stream? && frame.end_headers?
+          :half_closed_remote
+        in FrameType::HEADERS if frame.end_headers?
+          :receiving_data
+        in FrameType::HEADERS if frame.end_stream?
+          :receiving_continuation
+        in FrameType::HEADERS
+          :receiving_continuation_and_data
+        in FrameType::PRIORITY
+          state
+        else
+          unexpected(ErrorCode::STREAM_CLOSED, state, typ, :recv)
+        end
+      when :receiving_continuation_and_data
+        case typ
+        in FrameType::WINDOW_UPDATE
+          state
+        in FrameType::CONTINUATION if frame.end_headers?
+          :receiving_data
+        in FrameType::CONTINUATION
+          state
+        in FrameType::RST_STREAM
+          :closed
+        else
+          unexpected(ErrorCode::STREAM_CLOSED, state, typ, :recv)
+        end
+      when :receiving_continuation
+        case typ
+        in FrameType::DATA if frame.end_stream?
+          :half_closed_remote
+        in FrameType::DATA
+          :receiving_data
+        in FrameType::WINDOW_UPDATE
+          state
+        in FrameType::CONTINUATION if frame.end_headers?
+          :half_closed_remote
+        in FrameType::CONTINUATION
+          state
+        in FrameType::RST_STREAM
+          :closed
+        else
+          unexpected(ErrorCode::STREAM_CLOSED, state, typ, :recv)
+        end
+      when :receiving_data
+        case typ
+        in FrameType::DATA if frame.end_stream?
+          :half_closed_remote
+        in FrameType::DATA
+          state
+        in FrameType::HEADERS if !frame.end_stream?
+          unexpected(ErrorCode::PROTOCOL_ERROR, state, typ, :recv)
+        in FrameType::HEADERS if frame.end_headers?
+          :half_closed_remote
+        in FrameType::HEADERS
+          :receiving_trailer_continuation
+        in FrameType::PRIORITY
+          state
+        in FrameType::RST_STREAM
+          :closed
+        in FrameType::WINDOW_UPDATE
+          state
+        else
+          unexpected(ErrorCode::STREAM_CLOSED, state, typ, :recv)
+        end
+      when :receiving_trailer_headers
+        case typ
+        in FrameType::HEADERS if !frame.end_stream?
+          unexpected(ErrorCode::PROTOCOL_ERROR, state, typ, :recv)
+        in FrameType::HEADERS if frame.end_headers?
+          :half_closed_remote
+        in FrameType::HEADERS
+          :receiving_trailer_continuation
+        in FrameType::WINDOW_UPDATE
+          state
+        else
+          unexpected(ErrorCode::STREAM_CLOSED, state, typ, :recv)
+        end
+      when :receiving_trailer_continuation
+        case typ
+        in FrameType::WINDOW_UPDATE
+          state
+        in FrameType::CONTINUATION if frame.end_headers?
+          :half_closed_remote
+        in FrameType::CONTINUATION
+          :receiving_trailer_continuation
+        in FrameType::RST_STREAM
+          :closed
+        else
+          unexpected(ErrorCode::STREAM_CLOSED, state, typ, :recv)
+        end
+      when :reserved_remote, :reserved_local
         # TODO
         state
-
-      # half_closed_remote
-      in [:half_closed_remote, :send, FrameType::HEADERS] if frame.end_stream? && frame.end_headers?
-        :closed
-      in [:half_closed_remote, :send, FrameType::HEADERS] if frame.end_headers?
-        :sending_data
-      in [:half_closed_remote, :send, FrameType::HEADERS] if frame.end_stream?
-        :sending_continuation
-      in [:half_closed_remote, :send, FrameType::HEADERS]
-        :sending_continuation_and_data
-      in [:half_closed_remote, :recv, FrameType::PRIORITY]
-        state
-      in [:half_closed_remote, _, FrameType::RST_STREAM]
-        :closed
-      in [:half_closed_remote, _, FrameType::WINDOW_UPDATE]
-        state
-
-      # sending_continuation_and_data
-      in [:sending_continuation_and_data, :send, FrameType::CONTINUATION] if frame.end_headers?
-        :sending_data
-      in [:sending_continuation_and_data, :send, FrameType::CONTINUATION]
-        state
-      in [:sending_continuation_and_data, :send, _]
-        unreachable(state, typ, direction)
-      in [:sending_continuation_and_data, :recv, FrameType::PRIORITY]
-        state
-      in [:sending_continuation_and_data, :recv, FrameType::WINDOW_UPDATE]
-        state
-      in [:sending_continuation_and_data, _, FrameType::RST_STREAM]
-        :closed
-
-      # sending_continuation
-      in [:sending_continuation, :send, FrameType::CONTINUATION] if frame.end_headers?
-        :closed
-      in [:sending_continuation, :send, FrameType::CONTINUATION]
-        state
-      in [:sending_continuation, :send, _]
-        unreachable(state, typ, direction)
-      in [:sending_continuation, :recv, FrameType::PRIORITY]
-        state
-      in [:sending_continuation, :recv, FrameType::WINDOW_UPDATE]
-        state
-      in [:sending_continuation, _, FrameType::RST_STREAM]
-        :closed
-
-      # sending_data
-      in [:sending_data, :send, FrameType::DATA] if frame.end_stream?
-        :closed
-      in [:sending_data, :send, FrameType::DATA]
-        state
-      in [:sending_data, :send, _]
-        unreachable(state, typ, direction)
-      in [:sending_data, :recv, FrameType::PRIORITY]
-        state
-      in [:sending_data, :recv, FrameType::WINDOW_UPDATE]
-        state
-      in [:sending_data, _, FrameType::RST_STREAM]
-        :closed
-
-      # closed
-      in [:closed, :send, _]
-        unreachable(state, typ, direction)
-      in [:closed, :recv, FrameType::PRIORITY]
-        state
-      in [:closed, _, FrameType::RST_STREAM]
-        state
-
-      # other
-      in [_, :send, _]
-        unreachable(state, typ, direction)
-      in [_, :recv, _]
-        unexpected(ErrorCode::STREAM_CLOSED, state, typ, direction)
+      when :half_closed_remote
+        case typ
+        in FrameType::PRIORITY
+          state
+        in FrameType::RST_STREAM
+          :closed
+        in FrameType::WINDOW_UPDATE
+          state
+        else
+          unexpected(ErrorCode::STREAM_CLOSED, state, typ, :recv)
+        end
+      when :sending_continuation_and_data
+        case typ
+        in FrameType::PRIORITY
+          state
+        in FrameType::WINDOW_UPDATE
+          state
+        in FrameType::RST_STREAM
+          :closed
+        else
+          unexpected(ErrorCode::STREAM_CLOSED, state, typ, :recv)
+        end
+      when :sending_continuation
+        case typ
+        in FrameType::PRIORITY
+          state
+        in FrameType::WINDOW_UPDATE
+          state
+        in FrameType::RST_STREAM
+          :closed
+        else
+          unexpected(ErrorCode::STREAM_CLOSED, state, typ, :recv)
+        end
+      when :sending_data
+        case typ
+        in FrameType::PRIORITY
+          state
+        in FrameType::WINDOW_UPDATE
+          state
+        in FrameType::RST_STREAM
+          :closed
+        else
+          unexpected(ErrorCode::STREAM_CLOSED, state, typ, :recv)
+        end
+      when :closed
+        case typ
+        in FrameType::PRIORITY
+          state
+        in FrameType::RST_STREAM
+          state
+        else
+          unexpected(ErrorCode::STREAM_CLOSED, state, typ, :recv)
+        end
+      else
+        unexpected(ErrorCode::STREAM_CLOSED, state, typ, :recv)
       end
     end
     # rubocop: enable Metrics/AbcSize
@@ -258,4 +372,5 @@ module Biryani
       %i[receiving_continuation receiving_continuation_and_data receiving_trailer_continuation].include?(@state)
     end
   end
+  # rubocop: enable Metrics/ClassLength
 end
