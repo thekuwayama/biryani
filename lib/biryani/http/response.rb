@@ -3,13 +3,12 @@
 module Biryani
   module HTTP
     class Response
-      FORBIDDEN_KEY_CHARS = (0x00..0x20).chain([0x3a]).chain(0x41..0x5a).chain(0x7f..0xff).to_a.freeze
-      FORBIDDEN_VALUE_CHARS = [0x00, 0x0a, 0x0d].freeze
+      FORBIDDEN_KEY_CHARS = /[\x00-\x20:\x7f]/
 
       attr_accessor :status, :fields, :content
 
       # @param status [Integer]
-      # @param fields [Hash<String, Array<String>>]
+      # @param fields [Hash<String, Array<String>>] names are converted to lowercase by ResponseParser
       # @param content [String, nil]
       def initialize(status, fields, content)
         @status = status
@@ -21,20 +20,33 @@ module Biryani
       def validate
         # https://datatracker.ietf.org/doc/html/rfc9113#section-8.2.1
         raise Error::InvalidResponseError, 'invalid HTTP status' if @status < 100 || @status >= 600
-        raise Error::InvalidResponseError, 'HTTP field name contains invalid characters' if (@fields.keys.join.downcase.bytes.uniq & FORBIDDEN_KEY_CHARS).any?
         raise Error::InvalidResponseError, 'HTTP content is not a String' unless @content.nil? || @content.is_a?(String)
 
-        @fields.each_value { |values| self.class.validate_field_values(values) }
+        @fields.each do |name, values|
+          self.class.validate_field_name(name.to_s)
+          self.class.validate_field_values(values)
+        end
+      end
+
+      # @param name [String]
+      #
+      # @raise [InvalidResponseError]
+      def self.validate_field_name(name)
+        raise Error::InvalidResponseError, 'HTTP field name contains invalid characters' if !name.ascii_only? || FORBIDDEN_KEY_CHARS.match?(name)
       end
 
       # @param values [Array<String>]
       #
       # @raise [InvalidResponseError]
+      # rubocop: disable Metrics/CyclomaticComplexity
+      # rubocop: disable Metrics/PerceivedComplexity
       def self.validate_field_values(values)
         raise Error::InvalidResponseError, 'HTTP field value is not an Array of String' unless values.is_a?(Array) && values.all?(String)
-        raise Error::InvalidResponseError, 'HTTP field value contains NUL, LF or CR' if (values.join.bytes.uniq & FORBIDDEN_VALUE_CHARS).any?
+        raise Error::InvalidResponseError, 'HTTP field value contains NUL, LF or CR' if values.any? { |s| s.include?("\0") || s.include?("\n") || s.include?("\r") }
         raise Error::InvalidResponseError, 'HTTP field value starts/ends with SP or HTAB' if values.any? { |s| s.start_with?("\t", ' ') || s.end_with?("\t", ' ') }
       end
+      # rubocop: enable Metrics/CyclomaticComplexity
+      # rubocop: enable Metrics/PerceivedComplexity
 
       def self.default
         Response.new(0, {}, nil)
