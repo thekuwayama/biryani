@@ -37,28 +37,31 @@ module Biryani
 
       def initialize
         @h = {}
+        @regular_field_appeared = false
       end
 
       # @param name [String]
       # @param value [String]
       #
       # @raise [Error::MalformedRequestError]
-      # rubocop: disable Metrics/AbcSize
       # rubocop: disable Metrics/CyclomaticComplexity
       # rubocop: disable Metrics/PerceivedComplexity
       def field(name, value)
-        raise Error::MalformedRequestError, 'field name has uppercase letter' if name.downcase != name
-        raise Error::MalformedRequestError, 'unknown pseudo-header field name' if name[0] == ':' && !PSEUDO_HEADER_FIELDS.include?(name)
-        raise Error::MalformedRequestError, 'appear pseudo-header fields after regular fields' if name[0] == ':' && @h.any? { |name_, _| name_[0] != ':' }
-        raise Error::MalformedRequestError, 'duplicated pseudo-header fields' if PSEUDO_HEADER_FIELDS.include?(name) && @h.key?(name)
-        raise Error::MalformedRequestError, "invalid `#{name}` field" if PSEUDO_HEADER_FIELDS.include?(name) && value.empty?
-        raise Error::MalformedRequestError, 'connection-specific field is forbidden' if name == 'connection'
-        raise Error::MalformedRequestError, '`TE` field has a value other than `trailers`' if name == 'te' && value != 'trailers'
+        if name.start_with?(':')
+          raise Error::MalformedRequestError, 'unknown pseudo-header field name' unless PSEUDO_HEADER_FIELDS.include?(name)
+          raise Error::MalformedRequestError, 'appear pseudo-header fields after regular fields' if @regular_field_appeared
+          raise Error::MalformedRequestError, 'duplicated pseudo-header fields' if @h.key?(name)
+          raise Error::MalformedRequestError, "invalid `#{name}` field" if value.empty?
+        else
+          raise Error::MalformedRequestError, 'field name has uppercase letter' if name.match?(/[A-Z]/)
+          raise Error::MalformedRequestError, 'connection-specific field is forbidden' if name == 'connection'
+          raise Error::MalformedRequestError, '`TE` field has a value other than `trailers`' if name == 'te' && value != 'trailers'
 
-        @h[name] = [] unless @h.key?(name)
-        @h[name] << value
+          @regular_field_appeared = true
+        end
+
+        (@h[name] ||= []) << value
       end
-      # rubocop: enable Metrics/AbcSize
       # rubocop: enable Metrics/CyclomaticComplexity
       # rubocop: enable Metrics/PerceivedComplexity
 
