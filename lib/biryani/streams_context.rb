@@ -1,6 +1,7 @@
 module Biryani
   class StreamsContext
     attr_accessor :tx
+    attr_reader :count_active, :receiving_continuation_stream_id, :closed_stream_ids, :last_stream_id
 
     # @param spawner [Stream::Spawner, Stream::Pool]
     # @param tx [Ractor::Port]
@@ -8,6 +9,10 @@ module Biryani
       @h = {} # Hash<Integer, StreamContext>
       @spawner = spawner
       @tx = tx
+      @count_active = 0
+      @receiving_continuation_stream_id = nil # Integer, nil
+      @closed_stream_ids = [] # Array<Integer>
+      @last_stream_id = 0
     end
 
     # @param stream_id [Integer]
@@ -16,14 +21,9 @@ module Biryani
     #
     # @return [StreamContext]
     def new_context(stream_id, send_initial_window_size, recv_initial_window_size)
-      ctx = StreamContext.new(stream_id, send_initial_window_size, recv_initial_window_size, @spawner, @tx)
+      ctx = StreamContext.new(stream_id, send_initial_window_size, recv_initial_window_size, @spawner, @tx, self)
       @h[stream_id] = ctx
       ctx
-    end
-
-    # @param stream_id [Integer]
-    def delete(stream_id)
-      @h.delete(stream_id)
     end
 
     # @param stream_id [Integer]
@@ -59,30 +59,31 @@ module Biryani
       @h.each_value(&block)
     end
 
-    # @return [Integer]
-    def count_active
-      @h.values.filter(&:active?).length
-    end
-
     # @return [Boolean]
     def none_half_closed_remote?
       @h.each_value.none?(&:half_closed_remote?)
     end
 
-    # @return [Integer, nil]
-    def receiving_continuation_stream_id
-      @h.find { |_, ctx| ctx.receiving_continuation? }&.first
-    end
+    # @param ctx [StreamContext]
+    # @param was_active [Boolean]
+    # @param was_closed [Boolean]
+    # rubocop: disable Metrics/CyclomaticComplexity
+    # rubocop: disable Metrics/PerceivedComplexity
+    def state_changed(ctx, was_active, was_closed)
+      stream_id = ctx.stream_id
+      active = ctx.active?
+      @last_stream_id = stream_id if stream_id > @last_stream_id && !ctx.idle?
+      @closed_stream_ids << stream_id if ctx.closed? && !was_closed
+      @count_active += active ? 1 : -1 if active != was_active
 
-    # @return [Array<Integer>]
-    def closed_stream_ids
-      @h.filter { |_, ctx| ctx.closed? }.keys
+      if ctx.receiving_continuation?
+        @receiving_continuation_stream_id = stream_id
+      elsif @receiving_continuation_stream_id == stream_id
+        @receiving_continuation_stream_id = nil
+      end
     end
-
-    # @return [Integer]
-    def last_stream_id
-      @h.reject { |_, ctx| ctx.idle? }.keys.max || 0
-    end
+    # rubocop: enable Metrics/CyclomaticComplexity
+    # rubocop: enable Metrics/PerceivedComplexity
 
     # @param stream_id [Integer]
     # @param data [String]
@@ -108,7 +109,7 @@ module Biryani
 
     # @param data_buffer [DataBuffer]
     def remove_closed(data_buffer)
-      closed_ids = closed_stream_ids.filter { |id| !data_buffer.has?(id) }
+      @closed_stream_ids, closed_ids = @closed_stream_ids.partition { |id| data_buffer.has?(id) }
       closed_ids.each do |id|
         @h.delete(id)
       end
@@ -121,16 +122,19 @@ module Biryani
 
   class StreamContext
     attr_accessor :send_window, :recv_window, :fragment, :content
+    attr_reader :stream_id
 
     # @param stream_id [Integer]
     # @param send_initial_window_size [Integer]
     # @param recv_initial_window_size [Integer]
     # @param spawner [Stream::Spawner, Stream::Pool]
     # @param tx [Ractor::Port]
-    def initialize(stream_id, send_initial_window_size, recv_initial_window_size, spawner, tx)
+    # @param streams_ctx [StreamsContext, nil]
+    def initialize(stream_id, send_initial_window_size, recv_initial_window_size, spawner, tx, streams_ctx = nil)
       @stream_id = stream_id
       @spawner = spawner
       @tx = tx
+      @streams_ctx = streams_ctx
       @send_window = Window.new(send_initial_window_size)
       @recv_window = Window.new(recv_initial_window_size)
       @fragment = ''.b
@@ -144,13 +148,20 @@ module Biryani
     end
 
     def close
+      was_active = active?
+      was_closed = closed?
       @state.close
+      @streams_ctx&.state_changed(self, was_active, was_closed)
     end
 
     # @param frame [Object]
     # @param direction [:send, :recv]
     def state_transition!(frame, direction)
-      @state.transition!(frame, direction)
+      was_active = active?
+      was_closed = closed?
+      obj = @state.transition!(frame, direction)
+      @streams_ctx&.state_changed(self, was_active, was_closed)
+      obj
     end
 
     # @return [Boolean]
