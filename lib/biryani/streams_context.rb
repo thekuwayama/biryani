@@ -109,8 +109,8 @@ module Biryani
 
     # @param data_buffer [DataBuffer]
     def remove_closed(data_buffer)
-      @closed_stream_ids, closed_ids = @closed_stream_ids.partition { |id| data_buffer.has?(id) }
-      closed_ids.each do |id|
+      @closed_stream_ids, removable_ids = @closed_stream_ids.partition { |id| data_buffer.has?(id) }
+      removable_ids.each do |id|
         @h.delete(id)
       end
     end
