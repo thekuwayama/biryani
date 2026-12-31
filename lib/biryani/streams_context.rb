@@ -95,15 +95,15 @@ module Biryani
       len = [data.bytesize, send_window.length, @h[stream_id].send_window.length].min
 
       payload = data[0...len]
-      remains = data[len..] || ''
+      remaining = data[len..] || ''
 
       payloads = Biryani.split_bytes(payload, max_frame_size)
       frames = payloads.each_with_index.map do |s, index|
-        end_stream = remains.empty? && index == payloads.length - 1
+        end_stream = remaining.empty? && index == payloads.length - 1
         Frame::Data.new(end_stream, stream_id, s, nil)
       end
 
-      [frames, remains]
+      [frames, remaining]
     end
 
     # @param data_buffer [DataBuffer]

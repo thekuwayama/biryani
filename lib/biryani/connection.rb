@@ -360,8 +360,8 @@ module Biryani
     #
     # @return [Array<String>]
     def self.data_binaries(stream_id, data, send_window, max_frame_size, streams_ctx, data_buffer)
-      frames, remains = streams_ctx.sendable_datas(stream_id, data, send_window, max_frame_size)
-      data_buffer.store(stream_id, remains) unless remains.empty?
+      frames, remaining = streams_ctx.sendable_datas(stream_id, data, send_window, max_frame_size)
+      data_buffer.store(stream_id, remaining) unless remaining.empty?
 
       frames.map do |frame|
         send_window.consume!(frame.length)
