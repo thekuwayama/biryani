@@ -119,6 +119,29 @@ RSpec.describe DataBuffer do
       expect(streams_ctx5[1].send_window.length).to eq 65_535
       expect(streams_ctx5[2].send_window.length).to eq 65_535
     end
+
+    let(:data_buffer7) do
+      data_buffer = DataBuffer.new
+      data_buffer.store(1, 'one')
+      data_buffer
+    end
+    let(:send_window7) do
+      Window.new(65_535)
+    end
+    let(:streams_ctx7) do
+      streams_ctx = StreamsContext.new(do_nothing_spawner, Ractor::Port.new)
+      streams_ctx.new_context(1, 65_535, 65_535)
+      streams_ctx.new_context(2, 65_535, 65_535)
+      streams_ctx[1].send_window.consume!(65_535)
+      streams_ctx[1].send_window.update!(65_534)
+      streams_ctx
+    end
+    it 'should not take' do
+      expect(data_buffer7.take!(send_window7, streams_ctx7, 16_384).length).to eq 0
+      expect(send_window7.length).to eq 65_535
+      expect(streams_ctx7[1].send_window.length).to eq(-1)
+      expect(data_buffer7.has?(1)).to eq true
+    end
   end
 
   context 'has?' do
