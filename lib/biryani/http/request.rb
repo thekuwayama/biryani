@@ -89,11 +89,14 @@ module Biryani
         raise Error::MalformedRequestError, 'missing pseudo-header fields' if pseudo_fields.missing?
         raise Error::MalformedRequestError, 'invalid content-length' if fields.key?('content-length') && !s.empty? && s.length != fields['content-length'][0].to_i
 
+        scheme = pseudo_fields.scheme
+        Scheme.validate(scheme)
         authority = authority(pseudo_fields, fields)
+        Authority.validate(authority, scheme)
         method = pseudo_fields.method.upcase
         path, query = Path.parse(pseudo_fields.path, method)
         fields['cookie'] = [fields['cookie'].join('; ')] if fields.key?('cookie')
-        Request.new(method, pseudo_fields.scheme, authority, path, query, fields, s)
+        Request.new(method, scheme, authority, path, query, fields, s)
       end
 
       # @param pseudo_fields [PseudoFields]

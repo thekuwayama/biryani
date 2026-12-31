@@ -1,5 +1,7 @@
+require_relative 'http/authority'
 require_relative 'http/error'
 require_relative 'http/path'
 require_relative 'http/pseudo_fields'
 require_relative 'http/request'
 require_relative 'http/response'
+require_relative 'http/scheme'

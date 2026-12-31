@@ -67,6 +67,12 @@ RSpec.describe HTTP::RequestBuilder do
         .to raise_error HTTP::Error::MalformedRequestError
       expect { HTTP::RequestBuilder.build(pseudo_fields(method: 'GET', scheme: 'http', path: '/'), { 'host' => ['localhost:8888', 'localhost:8888'] }, '') }
         .to raise_error HTTP::Error::MalformedRequestError
+      expect { HTTP::RequestBuilder.build(pseudo_fields(method: 'GET', scheme: '1http', path: '/', authority: 'localhost:8888'), {}, '') }
+        .to raise_error HTTP::Error::MalformedRequestError
+      expect { HTTP::RequestBuilder.build(pseudo_fields(method: 'GET', scheme: 'http', path: '/', authority: 'user@localhost:8888'), {}, '') }
+        .to raise_error HTTP::Error::MalformedRequestError
+      expect { HTTP::RequestBuilder.build(pseudo_fields(method: 'GET', scheme: 'http', path: '/'), { 'host' => ['user@localhost:8888'] }, '') }
+        .to raise_error HTTP::Error::MalformedRequestError
     end
   end
 
