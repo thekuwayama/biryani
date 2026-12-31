@@ -1,7 +1,7 @@
 require_relative '../spec_helper'
 
 RSpec.describe Connection do
-  context 'send' do
+  context 'data_binaries' do
     let(:data_buffer) do
       DataBuffer.new
     end

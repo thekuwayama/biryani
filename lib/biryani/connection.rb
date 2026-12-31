@@ -131,7 +131,7 @@ module Biryani
     def do_recv_dispatch(frame)
       receiving_continuation_stream_id = @streams_ctx.receiving_continuation_stream_id
       return [ConnectionError.new(ErrorCode::PROTOCOL_ERROR, "invalid frame type #{format('0x%02x', frame.f_type)} for stream identifier #{format('0x%02x', frame.stream_id)}")] \
-        if !receiving_continuation_stream_id.nil? && (frame.stream_id != receiving_continuation_stream_id || FrameType.unknown?(frame.f_type))
+        if !receiving_continuation_stream_id.nil? && (frame.stream_id != receiving_continuation_stream_id || frame.f_type != FrameType::CONTINUATION)
 
       if frame.stream_id.zero?
         handle_connection_frame(frame)
