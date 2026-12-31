@@ -31,7 +31,7 @@ module App
     when 'POST'
       do_post(req.content, res)
     when 'GET'
-      req.uri.path == '/' ? do_list(res) : do_get(item_id(req), res)
+      req.path == '/' ? do_list(res) : do_get(item_id(req), res)
     when 'PUT'
       do_put(item_id(req), req.content, res)
     when 'DELETE'
@@ -82,7 +82,7 @@ module App
   #
   # @return [Integer]
   def self.item_id(req)
-    req.uri.path.split('/').reject(&:empty?).first.to_i
+    req.path.split('/').reject(&:empty?).first.to_i
   end
 
   def self.respond(res, status, body)

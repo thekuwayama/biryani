@@ -1,6 +1,5 @@
 require 'socket'
 require 'timeout'
-require 'uri'
 
 require_relative 'biryani/connection_error'
 require_relative 'biryani/connection'

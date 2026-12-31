@@ -3,11 +3,11 @@ require_relative '../spec_helper'
 RSpec.describe HTTP::Request do
   context 'trailers' do
     it 'should be empty' do
-      expect(HTTP::Request.new('get', 'http://localhost:8888/', {}, '').trailers.empty?).to eq true
+      expect(HTTP::Request.new('get', 'http', 'localhost:8888', '/', nil, {}, '').trailers.empty?).to eq true
     end
 
     let(:req) do
-      HTTP::Request.new('GET', 'http://localhost:8888/', { 'trailer' => %w[a b], 'a' => ['1'], 'b' => ['2'], 'c' => ['3'] }, '')
+      HTTP::Request.new('GET', 'http', 'localhost:8888', '/', nil, { 'trailer' => %w[a b], 'a' => ['1'], 'b' => ['2'], 'c' => ['3'] }, '')
     end
     it 'should return' do
       expect(req.trailers['a']).to eq ['1']
@@ -42,7 +42,10 @@ RSpec.describe HTTP::RequestBuilder do
     it 'should build' do
       expect(request).to be_kind_of HTTP::Request
       expect(request.method).to eq 'GET'
-      expect(request.uri).to eq URI('http://localhost:8888/')
+      expect(request.scheme).to eq 'http'
+      expect(request.authority).to eq 'localhost:8888'
+      expect(request.path).to eq '/'
+      expect(request.query).to eq nil
       expect(request.fields).to eq({ 'key' => ['value'] })
       expect(request.content).to eq ''
     end
@@ -52,7 +55,7 @@ RSpec.describe HTTP::RequestBuilder do
     end
     it 'should build with host' do
       expect(request_with_host).to be_kind_of HTTP::Request
-      expect(request_with_host.uri).to eq URI('http://localhost:8888/')
+      expect(request_with_host.authority).to eq 'localhost:8888'
     end
 
     it 'should not build' do
