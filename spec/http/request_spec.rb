@@ -33,6 +33,22 @@ RSpec.describe HTTP::RequestBuilder do
       expect { builder.field(':authority', 'localhost:8888') }.not_to raise_error
       expect { builder.field(':authority', 'localhost:8888') }.to raise_error HTTP::Error::MalformedRequestError
     end
+    it 'should not field with invalid name' do
+      ['', 'a b', 'a:b', "a\0", "a\r\nb", "a\n", "a\x7f", "a\xff".b].each do |name|
+        expect { builder.field(name, 'value') }.to raise_error HTTP::Error::MalformedRequestError
+      end
+    end
+    it 'should not field with invalid value' do
+      ["a\0b", "a\rb", "a\nb", ' a', "\ta", 'a ', "a\t"].each do |value|
+        expect { builder.field('key', value) }.to raise_error HTTP::Error::MalformedRequestError
+      end
+      expect { builder.field(':method', "GET\r\n") }.to raise_error HTTP::Error::MalformedRequestError
+    end
+    it 'should field with valid value' do
+      ['', 'a b', "a\tb", "\xff".b].each do |value|
+        expect { builder.field('key', value) }.not_to raise_error
+      end
+    end
   end
 
   context 'build' do
