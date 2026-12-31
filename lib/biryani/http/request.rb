@@ -1,15 +1,22 @@
 module Biryani
   module HTTP
     class Request
-      attr_accessor :method, :uri, :fields, :content
+      attr_accessor :method, :fields, :content
+      attr_reader :scheme, :authority, :path, :query
 
       # @param method [String]
-      # @param uri [URI]
+      # @param scheme [String]
+      # @param authority [String]
+      # @param path [String]
+      # @param query [String, nil]
       # @param fields [Hash<String, Array<String>>]
       # @param content [String]
-      def initialize(method, uri, fields, content)
+      def initialize(method, scheme, authority, path, query, fields, content)
         @method = method
-        @uri = uri
+        @scheme = scheme
+        @authority = authority
+        @path = path
+        @query = query
         @fields = fields
         @content = content
       end
@@ -88,11 +95,10 @@ module Biryani
 
         authority = authority(h)
         scheme = h[':scheme'][0]
-        path = h[':path'][0]
-        uri = URI("#{scheme}://#{authority}#{path}")
         method = h[':method'][0].upcase
+        path, query = Path.parse(h[':path'][0], method)
         h['cookie'] = [h['cookie'].join('; ')] if h.key?('cookie')
-        Request.new(method, uri, h.except(*PSEUDO_HEADER_FIELDS), s)
+        Request.new(method, scheme, authority, path, query, h.except(*PSEUDO_HEADER_FIELDS), s)
       end
 
       # @param h [Hash<String, Array<String>>]

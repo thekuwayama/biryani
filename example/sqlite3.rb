@@ -64,7 +64,7 @@ module App
   end
 
   def self.do_get(db, req)
-    return [200, db.execute('SELECT id, name FROM users ORDER BY id;')] if req.uri.path == '/'
+    return [200, db.execute('SELECT id, name FROM users ORDER BY id;')] if req.path == '/'
 
     user = db.get_first_row('SELECT id, name FROM users WHERE id = ?;', [parse_id(req)])
     return [404, { error: 'not found' }] if user.nil?
@@ -93,7 +93,7 @@ module App
   #
   # @return [Integer]
   def self.parse_id(req)
-    req.uri.path.split('/').reject(&:empty?).first.to_i
+    req.path.split('/').reject(&:empty?).first.to_i
   end
 
   # @param req [Biryani::HTTP::Request]

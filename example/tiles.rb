@@ -67,7 +67,7 @@ else
     # @param req [Biryani::HTTP::Request]
     # @param res [Biryani::HTTP::Response]
     Ractor.shareable_proc do |req, res|
-      status, content_type, content = App.call(req.uri.path, req.uri.query)
+      status, content_type, content = App.call(req.path, req.query)
       res.status = status
       res.fields['content-type'] = [content_type]
       res.content = content
