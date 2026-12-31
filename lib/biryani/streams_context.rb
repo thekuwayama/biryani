@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 module Biryani
   class StreamsContext
     attr_reader :receiving_continuation_stream_id, :last_stream_id
