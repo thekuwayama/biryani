@@ -129,8 +129,8 @@ module Biryani
     # @param recv_initial_window_size [Integer]
     # @param spawner [Stream::Spawner, Stream::Pool]
     # @param tx [Ractor::Port]
-    # @param streams_ctx [StreamsContext, nil]
-    def initialize(stream_id, send_initial_window_size, recv_initial_window_size, spawner, tx, streams_ctx = nil)
+    # @param streams_ctx [StreamsContext]
+    def initialize(stream_id, send_initial_window_size, recv_initial_window_size, spawner, tx, streams_ctx)
       @stream_id = stream_id
       @spawner = spawner
       @tx = tx
@@ -151,7 +151,7 @@ module Biryani
       was_active = active?
       was_closed = closed?
       @state.close
-      @streams_ctx&.state_changed(self, was_active, was_closed)
+      @streams_ctx.state_changed(self, was_active, was_closed)
     end
 
     # @param frame [Object]
@@ -160,7 +160,7 @@ module Biryani
       was_active = active?
       was_closed = closed?
       obj = @state.transition!(frame, direction)
-      @streams_ctx&.state_changed(self, was_active, was_closed)
+      @streams_ctx.state_changed(self, was_active, was_closed)
       obj
     end
 

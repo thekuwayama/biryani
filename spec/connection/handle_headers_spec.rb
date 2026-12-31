@@ -6,7 +6,7 @@ RSpec.describe Connection do
       Frame::Headers.new(true, false, 2, nil, nil, 'this is dummy', nil)
     end
     let(:ctx1) do
-      StreamContext.new(2, 65_535, 65_535, do_nothing_spawner, Ractor::Port.new)
+      StreamsContext.new(do_nothing_spawner, Ractor::Port.new).new_context(2, 65_535, 65_535)
     end
     let(:decoder) do
       HPACK::Decoder.new(4_096)
@@ -21,7 +21,7 @@ RSpec.describe Connection do
       Frame::Headers.new(true, true, 1, nil, nil, "\x82\x86\x84\x00\x82\xf8\xff\x00".b, nil)
     end
     let(:ctx2) do
-      ctx = StreamContext.new(1, 65_535, 65_535, do_nothing_spawner, Ractor::Port.new)
+      ctx = StreamsContext.new(do_nothing_spawner, Ractor::Port.new).new_context(1, 65_535, 65_535)
       ctx.state_transition!(headers2, :recv)
       ctx
     end
