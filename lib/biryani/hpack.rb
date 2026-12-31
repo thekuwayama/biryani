@@ -65,10 +65,14 @@ module Biryani
       ['www-authenticate',            '']
     ].freeze
     STATIC_TABLE_SIZE = STATIC_TABLE.length
+    STATIC_FIELD_INDEXES = STATIC_TABLE.each.with_index(1).with_object({}) { |((name, value), i), h| (h[name] ||= {})[value] = i } # Hash<String, Hash<String, Integer>>
+    STATIC_NAME_INDEXES = STATIC_FIELD_INDEXES.transform_values { |h| h.values.min } # Hash<String, Integer>
 
-    private_constant :STATIC_TABLE, :STATIC_TABLE_SIZE
+    private_constant :STATIC_TABLE, :STATIC_TABLE_SIZE, :STATIC_FIELD_INDEXES, :STATIC_NAME_INDEXES
     Ractor.make_shareable(STATIC_TABLE)
     Ractor.make_shareable(STATIC_TABLE_SIZE)
+    Ractor.make_shareable(STATIC_FIELD_INDEXES)
+    Ractor.make_shareable(STATIC_NAME_INDEXES)
   end
 end
 

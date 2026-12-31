@@ -27,23 +27,21 @@ module Biryani
       # @param dynamic_table [DynamicTable]
       #
       # @return [Some, None]
-      # rubocop: disable Metrics/CyclomaticComplexity
       def self.find(name, value, dynamic_table)
-        found, i = STATIC_TABLE.each_with_index.find { |nv, _| nv[0] == name && nv[1] == value }
-        return Some.new(i + 1, nil) unless found.nil?
+        i = STATIC_FIELD_INDEXES.dig(name, value)
+        return Some.new(i, nil) unless i.nil?
 
-        found, i = dynamic_table.find_field(name, value)
-        return Some.new(i + 1 + STATIC_TABLE_SIZE, nil) unless found.nil?
+        i = dynamic_table.find_field(name, value)
+        return Some.new(i + 1 + STATIC_TABLE_SIZE, nil) unless i.nil?
 
-        found, i = STATIC_TABLE.each_with_index.find { |nv, _| nv[0] == name }
-        return Some.new(i + 1, value) unless found.nil?
+        i = STATIC_NAME_INDEXES[name]
+        return Some.new(i, value) unless i.nil?
 
-        found, i = dynamic_table.find_name(name)
-        return Some.new(i + 1 + STATIC_TABLE_SIZE, value) unless found.nil?
+        i = dynamic_table.find_name(name)
+        return Some.new(i + 1 + STATIC_TABLE_SIZE, value) unless i.nil?
 
         None.new
       end
-      # rubocop: enable Metrics/CyclomaticComplexity
 
       #   0   1   2   3   4   5   6   7
       # +---+---+---+---+---+---+---+---+
