@@ -11,6 +11,8 @@ module Biryani
       #
       # @raise [Error::MalformedRequestError]
       def self.validate(s)
+        return if %w[http https].include?(s)
+
         raise Error::MalformedRequestError, 'invalid `:scheme` field' unless SCHEME.match?(s.b)
       end
     end
