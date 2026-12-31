@@ -47,6 +47,9 @@ module Biryani
       # rubocop: disable Metrics/CyclomaticComplexity
       # rubocop: disable Metrics/PerceivedComplexity
       def field(name, value)
+        # `Ractor.send(req, move: true)` moves entries in HPACK::DynamicTable; therefore, a `dup` call is required.
+        value = value.dup
+
         if name.start_with?(':')
           raise Error::MalformedRequestError, 'unknown pseudo-header field name' unless PSEUDO_HEADER_FIELDS.include?(name)
           raise Error::MalformedRequestError, 'appear pseudo-header fields after regular fields' unless @fields.empty?
@@ -80,8 +83,7 @@ module Biryani
       #
       # @raise [Error::MalformedRequestError]
       def build(s)
-        # `Ractor.send(req, move: true)` moves entries in HPACK::DynamicTable; therefore, a `dup` call is required.
-        self.class.build(@pseudo_fields.transform_values(&:dup), @fields.transform_values { |x| x.map(&:dup) }, s)
+        self.class.build(@pseudo_fields, @fields, s)
       end
 
       # @param pseudo_fields [Hash<String, String>]
